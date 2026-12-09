@@ -2,6 +2,10 @@ import {
   BarChart3,
   Calculator,
   Container,
+  CalendarDays,
+  CreditCard,
+  Handshake,
+  LineChart,
   FileSpreadsheet,
   LayoutDashboard,
   Receipt,
@@ -17,12 +21,16 @@ export type NavKey =
   | "dashboard"
   | "analyzer"
   | "routes"
+  | "customers"
+  | "planner"
   | "trucks"
   | "trailers"
   | "drivers"
   | "maintenance"
   | "transactions"
+  | "cards"
   | "incomeStatement"
+  | "reports"
   | "settings";
 
 export interface NavItem {
@@ -44,7 +52,9 @@ export const NAV: NavGroup[] = [
     items: [
       { key: "dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "finance:read" },
       { key: "analyzer", href: "/analyzer", icon: Calculator, permission: "routes:read" },
+      { key: "planner", href: "/planner", icon: CalendarDays, permission: "routes:read" },
       { key: "routes", href: "/routes", icon: BarChart3, permission: "routes:read" },
+      { key: "customers", href: "/customers", icon: Handshake, permission: "routes:read" },
     ],
   },
   {
@@ -62,7 +72,9 @@ export const NAV: NavGroup[] = [
     label: "finance",
     items: [
       { key: "transactions", href: "/finance/transactions", icon: Receipt, permission: "finance:read" },
+      { key: "cards", href: "/finance/cards", icon: CreditCard, permission: "finance:read" },
       { key: "incomeStatement", href: "/finance/income-statement", icon: FileSpreadsheet, permission: "finance:read" },
+      { key: "reports", href: "/reports", icon: LineChart, permission: "finance:read" },
     ],
   },
   {

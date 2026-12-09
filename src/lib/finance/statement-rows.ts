@@ -12,12 +12,21 @@ export interface StatementInput {
 }
 
 export type StatementRowKind = "section" | "line" | "subtotal" | "result";
+export type StatementSection = "revenue" | "direct" | "operating" | "gross" | "net";
+
 export interface StatementRow {
   kind: StatementRowKind;
+  section: StatementSection;
   label: string;
   amount: number | null;
   /** % da receita bruta (base vertical do DRE) */
   pct: number | null;
+  /** Valor no período anterior de mesmo tamanho (quando comparando) */
+  prevAmount: number | null;
+  /** Variação % contra o período anterior */
+  change: number | null;
+  /** 1 = subir é bom (receita, lucro); -1 = subir é ruim (custos) */
+  polarity: 1 | -1;
 }
 
 type Labels = {
@@ -32,27 +41,50 @@ type Labels = {
   category: (c: TransactionCategory) => string;
 };
 
+const pctOf = (v: number, base: number) => (base !== 0 ? Math.round((v / base) * 10000) / 100 : null);
+const changeOf = (cur: number, prev: number | null) =>
+  prev === null || prev === 0 ? null : Math.round(((cur - prev) / Math.abs(prev)) * 1000) / 10;
+
 /**
  * Estrutura do Income Statement, compartilhada pela tela, impressão e CSV:
  * Gross Revenue → Direct Variable Costs → Gross Profit → Fixed/Operating Expenses → Net Operating Income.
+ * Com `prev`, cada linha traz o período anterior e a variação; categorias que só existem
+ * em um dos períodos aparecem com zero no outro.
  */
-export function buildStatementRows(s: StatementInput, l: Labels): StatementRow[] {
-  const pct = (v: number) => (s.totalRevenue !== 0 ? Math.round((v / s.totalRevenue) * 10000) / 100 : null);
-  const lines = (items: StatementInput["revenue"]): StatementRow[] =>
-    items.map((i) => ({ kind: "line", label: l.category(i.category), amount: i.amount, pct: pct(i.amount) }));
+export function buildStatementRows(s: StatementInput, l: Labels, prev?: StatementInput): StatementRow[] {
+  const row = (kind: StatementRowKind, section: StatementSection, label: string, amount: number | null, prevAmount: number | null, polarity: 1 | -1): StatementRow => ({
+    kind,
+    section,
+    label,
+    amount,
+    pct: amount === null ? null : pctOf(amount, s.totalRevenue),
+    prevAmount: prev ? prevAmount : null,
+    change: amount === null || !prev ? null : changeOf(amount, prevAmount),
+    polarity,
+  });
+
+  const lines = (key: "revenue" | "direct" | "operating", section: StatementSection, polarity: 1 | -1): StatementRow[] => {
+    const cats = [...new Set([...s[key].map((i) => i.category), ...(prev?.[key].map((i) => i.category) ?? [])])];
+    // Mantém a ordem contábil do período atual e acrescenta as que só existiam antes
+    return cats.map((c) => {
+      const cur = s[key].find((i) => i.category === c)?.amount ?? 0;
+      const before = prev?.[key].find((i) => i.category === c)?.amount ?? 0;
+      return row("line", section, l.category(c), cur, before, polarity);
+    });
+  };
 
   return [
-    { kind: "section", label: l.grossRevenue, amount: null, pct: null },
-    ...lines(s.revenue),
-    { kind: "subtotal", label: l.totalRevenue, amount: s.totalRevenue, pct: pct(s.totalRevenue) },
-    { kind: "section", label: l.directCosts, amount: null, pct: null },
-    ...lines(s.direct),
-    { kind: "subtotal", label: l.totalDirect, amount: s.totalDirect, pct: pct(s.totalDirect) },
-    { kind: "result", label: l.grossProfit, amount: s.grossProfit, pct: pct(s.grossProfit) },
-    { kind: "section", label: l.operatingExpenses, amount: null, pct: null },
-    ...lines(s.operating),
-    { kind: "subtotal", label: l.totalOperating, amount: s.totalOperating, pct: pct(s.totalOperating) },
-    { kind: "result", label: l.netOperatingIncome, amount: s.netOperatingIncome, pct: pct(s.netOperatingIncome) },
+    row("section", "revenue", l.grossRevenue, null, null, 1),
+    ...lines("revenue", "revenue", 1),
+    row("subtotal", "revenue", l.totalRevenue, s.totalRevenue, prev?.totalRevenue ?? null, 1),
+    row("section", "direct", l.directCosts, null, null, -1),
+    ...lines("direct", "direct", -1),
+    row("subtotal", "direct", l.totalDirect, s.totalDirect, prev?.totalDirect ?? null, -1),
+    row("result", "gross", l.grossProfit, s.grossProfit, prev?.grossProfit ?? null, 1),
+    row("section", "operating", l.operatingExpenses, null, null, -1),
+    ...lines("operating", "operating", -1),
+    row("subtotal", "operating", l.totalOperating, s.totalOperating, prev?.totalOperating ?? null, -1),
+    row("result", "net", l.netOperatingIncome, s.netOperatingIncome, prev?.netOperatingIncome ?? null, 1),
   ];
 }
 

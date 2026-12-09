@@ -14,7 +14,9 @@ Interface em **inglês (EN-US)** e **português (PT-BR)**, valores sempre em **U
 | **Lançamentos e baixas** | Abas Todos / A receber / A pagar / Baixados, busca, vencimento com alerta de vencidos, baixa individual (data, valor efetivo, canal, nº de referência) ou em lote, e estorno de baixa. Receitas e despesas por caminhão ou overhead, com galões e estado do abastecimento (base para IFTA). |
 | **Manutenção** | Planos preventivos por milhas e/ou dias (PM-A, PM-B, inspeção DOT, pneus) com status em dia / vence em breve / vencido, odômetro estimado (última leitura + milhas das cargas), histórico de serviços que lança a despesa no Financeiro e custo real de manutenção por milha comparado com a reserva. Alerta no dashboard. |
 | **Dashboard** | Filtro global (período, frota consolidada, caminhão, só overhead, incluir previstos), KPIs, evolução mensal, ranking por caminhão e despesas por categoria. Todo gráfico tem visão em tabela. |
-| **DRE / Income Statement** | Gross Revenue → Direct Variable Costs → Gross Profit → Fixed/Operating Expenses → Net Operating Income, com % da receita, exportação CSV e versão para impressão/PDF. |
+| **Cartões de crédito** | Cartões com dia de fechamento, vencimento e limite. Compras no cartão caem automaticamente na fatura certa (vencimento = vencimento da fatura). Tela de faturas: atual (por categoria), fechadas a pagar, vencidas, histórico, uso do limite e "Pagar fatura" que baixa todas as compras de uma vez. |
+| **Relatórios** | Lucratividade por rota (lane), por broker (com prazo médio de pagamento e saldo em aberto) e por motorista, além de recebíveis por idade (a vencer, 1–30, 31–60, 61–90, 90+ dias). Colunas ordenáveis. |
+| **DRE / Income Statement** | Gross Revenue → Direct Variable Costs → Gross Profit → Fixed/Operating Expenses → Net Operating Income, com indicadores, comparação com o período anterior (valor e variação), barras de % da receita, "para onde vai cada $1", exportação CSV e versão para impressão/PDF. |
 | **Configurações** | Dados da empresa, parâmetros da calculadora (rateio por dia ou por milha, faixas do semáforo), histórico de diesel e custos recorrentes com geração mensal idempotente. |
 | **Acesso** | Login por e-mail/senha. Papéis: Owner, Admin, Dispatcher (opera cargas, não vê o P&L) e Viewer (somente leitura). |
 
@@ -64,6 +66,7 @@ npm run db:migrate       # cria as tabelas
 npm run db:seed          # popula com dados de demonstração (inclui manutenção)
 # Banco já semeado antes do módulo de manutenção? Complete só a manutenção:
 # npx tsx prisma/seed-maintenance.ts
+# npx tsx prisma/seed-cards.ts   (cartões de crédito e faturas)
 npm run dev              # http://localhost:3000
 ```
 

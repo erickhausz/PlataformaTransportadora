@@ -31,7 +31,7 @@ export function AssetStatusBadge({ status }: { status: AssetStatus }) {
 
 export function RouteStatusBadge({ status }: { status: RouteStatus }) {
   const t = useTranslations("enums.routeStatus");
-  const variant = status === "PAID" ? "default" : status === "CANCELLED" || status === "DRAFT" ? "outline" : "secondary";
+  const variant = status === "PAID" ? "default" : status === "CANCELLED" || status === "DRAFT" || status === "PLANNED" ? "outline" : "secondary";
   return <Badge variant={variant}>{t(status)}</Badge>;
 }
 

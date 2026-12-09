@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { assertPermission } from "@/lib/session";
 import { typeOf } from "@/lib/finance/categories";
+import { statementFor } from "@/lib/finance/credit-card";
 import {
   formToObject,
   optionalDate,
@@ -42,6 +43,7 @@ const txSchema = z.object({
   truckId: ref,
   trailerId: ref,
   driverId: ref,
+  cardId: ref,
   gallons: optionalNumber,
   fuelState: stateCode,
 });
@@ -54,6 +56,11 @@ export async function saveTransaction(_prev: ActionResult | null, formData: Form
     const { id, date, ...d } = parsed.data;
 
     // Vínculos precisam pertencer à mesma empresa
+    const card = d.cardId
+      ? await db.paymentCard.findFirst({ where: { id: d.cardId, companyId: user.companyId }, select: { closingDay: true, dueDay: true } })
+      : null;
+    if (d.cardId && !card) return { ok: false, error: "validation.invalid" };
+
     const [truckOk, trailerOk, driverOk] = await Promise.all([
       d.truckId ? db.truck.count({ where: { id: d.truckId, companyId: user.companyId } }) : 1,
       d.trailerId ? db.trailer.count({ where: { id: d.trailerId, companyId: user.companyId } }) : 1,
@@ -66,8 +73,11 @@ export async function saveTransaction(_prev: ActionResult | null, formData: Form
       // O tipo é derivado da categoria: impossível lançar "Diesel" como receita
       type: typeOf(d.category),
       date: new Date(`${date}T00:00:00.000Z`),
-      // Sem vencimento informado, vence na própria data de competência
-      dueDate: d.dueDate ?? new Date(`${date}T00:00:00.000Z`),
+      // Compra no cartão vence com a fatura; sem cartão e sem vencimento, vence na data de competência
+      dueDate: card
+        ? new Date(`${statementFor(date, card).dueDate}T00:00:00.000Z`)
+        : (d.dueDate ?? new Date(`${date}T00:00:00.000Z`)),
+      channel: card ? ("CARD" as const) : d.channel,
       // Lançamento com baixa registrada já é realizado
       status: d.paidAt && d.status === "PROJECTED" ? ("CONFIRMED" as const) : d.status,
       gallons: d.category === "FUEL" ? d.gallons : null,

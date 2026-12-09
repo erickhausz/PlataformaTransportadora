@@ -4,6 +4,7 @@ import { Truck } from "lucide-react";
 import { requirePermission } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { listDrivers, listTrailers, listTrucks } from "@/server/queries/fleet";
+import { listCustomers, listLanes } from "@/server/queries/customers";
 import { getCompanyParams, getLatestDiesel } from "@/server/queries/analyzer";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
@@ -12,15 +13,18 @@ import { RouteAnalyzer } from "@/components/analyzer/route-analyzer";
 
 export const metadata = { title: "Route Analyzer" };
 
-export default async function AnalyzerPage() {
+export default async function AnalyzerPage({ searchParams }: { searchParams: Promise<{ lane?: string; date?: string }> }) {
   const user = await requirePermission("routes:read");
-  const [t, trucks, trailers, drivers, company, diesel] = await Promise.all([
+  const sp = await searchParams;
+  const [t, trucks, trailers, drivers, company, diesel, customers, lanes] = await Promise.all([
     getTranslations("analyzer"),
     listTrucks(user.companyId, { activeOnly: true }),
     listTrailers(user.companyId, { activeOnly: true }),
     listDrivers(user.companyId, { activeOnly: true }),
     getCompanyParams(user.companyId),
     getLatestDiesel(user.companyId),
+    listCustomers(user.companyId),
+    listLanes(user.companyId, { activeOnly: true }),
   ]);
 
   return (
@@ -40,12 +44,17 @@ export default async function AnalyzerPage() {
         />
       ) : (
         <RouteAnalyzer
+          key={`${sp.lane ?? ""}-${sp.date ?? ""}`}
           trucks={trucks}
           trailers={trailers}
           drivers={drivers}
           company={company}
           diesel={diesel}
           canSave={can(user.role, "routes:write")}
+          customers={customers.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name, factoringPct: c.defaultFactoringPct }))}
+          lanes={lanes}
+          initialLaneId={sp.lane ?? null}
+          initialDate={sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : null}
         />
       )}
     </>

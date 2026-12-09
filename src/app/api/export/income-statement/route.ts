@@ -23,11 +23,12 @@ export async function GET(request: NextRequest) {
     [t("title")],
     [`${t("periodLabel")}: ${view.periodLabel}`],
     [`${t("scope")}: ${view.scope}`],
+    [t("comparedTo", { period: view.previousLabel })],
     [],
-    [t("account"), `${t("amount")} (USD)`, t("pctOfRevenue")],
-    ...view.rows.map((r) => [r.kind === "line" ? `  ${r.label}` : r.label, r.amount, r.pct]),
+    [t("account"), `${t("amount")} (USD)`, t("pctOfRevenue"), `${t("previous")} (USD)`, `${t("change")} (%)`],
+    ...view.rows.map((r) => [r.kind === "line" ? `  ${r.label}` : r.label, r.amount, r.pct, r.prevAmount, r.change]),
     [],
-    [t("milesDriven"), view.statement.miles, null],
+    [t("milesDriven"), view.statement.miles, null, view.previous.miles, null],
   ]);
 
   const filename = `income-statement_${toIsoDate(filter.from)}_${toIsoDate(filter.to)}.csv`;

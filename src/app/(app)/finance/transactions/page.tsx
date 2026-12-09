@@ -67,7 +67,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/fin
         ? [{ paidAt: "desc" }, { createdAt: "desc" }]
         : [{ date: "desc" }, { createdAt: "desc" }];
 
-  const [t, rows, count, openSums, overdueSums, paidSums, trucks, trailers, drivers] = await Promise.all([
+  const [t, rows, count, openSums, overdueSums, paidSums, trucks, trailers, drivers, cards] = await Promise.all([
     getTranslations("transactions"),
     db.transaction.findMany({
       where,
@@ -83,6 +83,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/fin
     db.truck.findMany({ where: { companyId: user.companyId }, select: { id: true, unitNumber: true }, orderBy: { unitNumber: "asc" } }),
     db.trailer.findMany({ where: { companyId: user.companyId }, select: { id: true, unitNumber: true }, orderBy: { unitNumber: "asc" } }),
     db.driver.findMany({ where: { companyId: user.companyId }, select: { id: true, firstName: true, lastName: true }, orderBy: { firstName: "asc" } }),
+    db.paymentCard.findMany({ where: { companyId: user.companyId, active: true }, orderBy: { name: "asc" } }),
   ]);
 
   const sumOf = (groups: { type: string; _sum: { amount: unknown } }[], type: string) =>
@@ -174,6 +175,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/fin
           trucks: trucks.map((x) => ({ id: x.id, label: x.unitNumber })),
           trailers: trailers.map((x) => ({ id: x.id, label: x.unitNumber })),
           drivers: drivers.map((x) => ({ id: x.id, label: `${x.firstName} ${x.lastName}` })),
+          cards: cards.map((c) => ({ id: c.id, label: `${c.name}${c.last4 ? ` ••${c.last4}` : ""}`, closingDay: c.closingDay, dueDay: c.dueDay })),
         }}
         rows={rows.map((r) => ({
           id: r.id,
@@ -191,6 +193,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/fin
           truckId: r.truckId,
           trailerId: r.trailerId,
           driverId: r.driverId,
+          cardId: r.cardId,
           gallons: r.gallons === null ? null : num(r.gallons),
           fuelState: r.fuelState?.trim() ?? null,
           truckLabel: r.truck?.unitNumber ?? null,

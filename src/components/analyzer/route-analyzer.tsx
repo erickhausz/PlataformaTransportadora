@@ -4,12 +4,14 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, CheckCircle2, CircleCheck, CircleX, Info, Loader2, Plus, RotateCcw, Save, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarPlus, CheckCircle2, Repeat, CircleCheck, CircleX, Info, Loader2, Plus, RotateCcw, Save, TriangleAlert, X } from "lucide-react";
 import { computeViability, estimateDays, estimateDaysFromHours, type CompanyParams, type Viability } from "@/lib/calc/route-viability";
 import { formatDate, formatGallons, formatMiles, formatPct, formatRate, formatUsd } from "@/lib/format";
 import { formatDriveTime, type LocationValue, type RouteLeg } from "@/lib/geo/types";
 import { cn } from "@/lib/utils";
 import { saveRoute } from "@/server/actions/routes";
+import type { LaneDTO } from "@/server/queries/customers";
+import { SaveLaneDialog } from "@/components/customers/save-lane-dialog";
 import type { DriverDTO, TrailerDTO, TruckDTO } from "@/server/queries/fleet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,6 +35,10 @@ interface Props {
   company: Company;
   diesel: { price: number; date: string; region: string | null } | null;
   canSave: boolean;
+  customers: { id: string; name: string; factoringPct: number }[];
+  lanes: LaneDTO[];
+  initialLaneId?: string | null;
+  initialDate?: string | null;
 }
 
 const LOAD_COSTS = ["tolls", "portFees", "lumperFees", "detentionLayover", "escortPermits", "otherCosts"] as const;
@@ -63,7 +69,10 @@ const VERDICT: Record<Viability, { icon: typeof CircleCheck; className: string; 
   RED: { icon: CircleX, className: "border-status-critical/50 bg-status-critical/10", iconClass: "text-status-critical" },
 };
 
-export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canSave }: Props) {
+const point = (label: string, city: string, state: string, c: { lat: number; lon: number } | null): LocationValue | null =>
+  c ? { label, city, state, lat: c.lat, lon: c.lon } : null;
+
+export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canSave, customers, lanes, initialLaneId, initialDate }: Props) {
   const t = useTranslations("analyzer");
   const tc = useTranslations("common");
   const tv = useTranslations("enums.viability");
@@ -74,16 +83,28 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
   const [pending, startTransition] = useTransition();
 
   const driverForTruck = (truckId: string) => drivers.find((d) => d.defaultTruckId === truckId)?.id ?? NONE;
-  const [truckId, setTruckId] = useState(trucks[0].id);
-  const [trailerId, setTrailerId] = useState<string>(NONE);
-  const [driverId, setDriverId] = useState<string>(() => driverForTruck(trucks[0].id));
+  // Rota fixa vinda do planejador (?lane=): pré-preenche trajeto, frete, custos e equipamento
+  const initLane = lanes.find((l) => l.id === initialLaneId) ?? null;
+  const initTruck = initLane?.defaultTruckId && trucks.some((x) => x.id === initLane.defaultTruckId) ? initLane.defaultTruckId : trucks[0].id;
+  const [truckId, setTruckId] = useState(initTruck);
+  const [trailerId, setTrailerId] = useState<string>(initLane?.defaultTrailerId ?? NONE);
+  const [driverId, setDriverId] = useState<string>(() => initLane?.defaultDriverId ?? driverForTruck(initTruck));
+  const [customerId, setCustomerId] = useState<string>(initLane?.customerId ?? NONE);
+  const [laneId, setLaneId] = useState<string>(initLane?.id ?? NONE);
+  const [laneDialog, setLaneDialog] = useState(false);
 
   // Pontos da viagem escolhidos no autocomplete (texto formatado + coordenadas)
   const [current, setCurrent] = useState<LocationValue | null>(null);
-  const [pickup, setPickup] = useState<LocationValue | null>(null);
-  const [delivery, setDelivery] = useState<LocationValue | null>(null);
+  const [pickup, setPickup] = useState<LocationValue | null>(() =>
+    initLane ? point(initLane.originLabel, initLane.originCity, initLane.originState, initLane.originCoords) : null,
+  );
+  const [delivery, setDelivery] = useState<LocationValue | null>(() =>
+    initLane ? point(initLane.destinationLabel, initLane.destCity, initLane.destState, initLane.destinationCoords) : null,
+  );
   // Paradas intermediárias (coleta → paradas → entrega); id estável para a lista
-  const [stops, setStops] = useState<{ id: number; value: LocationValue | null }[]>([]);
+  const [stops, setStops] = useState<{ id: number; value: LocationValue | null }[]>(() =>
+    (initLane?.stops ?? []).map((st, i) => ({ id: i + 1, value: st })),
+  );
   const selectedStops = stops.flatMap((s) => (s.value ? [s.value] : []));
   const legs = useRouteLegs(current, pickup, delivery, selectedStops);
   const moveStop = (index: number, delta: number) =>
@@ -101,32 +122,49 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
   const [lane, setLane] = useState({
     loadNumber: "",
     brokerName: "",
-    pickupDate: new Date().toISOString().slice(0, 10),
+    pickupDate: initialDate || new Date().toISOString().slice(0, 10),
   });
-  const [miles, setMiles] = useState({ gross: "", diesel: diesel ? String(diesel.price) : "" });
+  const [miles, setMiles] = useState({ gross: initLane ? String(initLane.grossRate) : "", diesel: diesel ? String(diesel.price) : "" });
   // Dias e horas de reefer são estimados automaticamente até o usuário editá-los
   const [daysOverride, setDaysOverride] = useState<string | null>(null);
   const [reeferOverride, setReeferOverride] = useState<string | null>(null);
-  const [enabled, setEnabled] = useState<Record<LoadCostKey, boolean>>({
-    tolls: false,
-    portFees: false,
-    lumperFees: false,
-    detentionLayover: false,
-    escortPermits: false,
-    otherCosts: false,
-  });
-  const [costs, setCosts] = useState<Record<LoadCostKey, string>>({
-    tolls: "",
-    portFees: "",
-    lumperFees: "",
+  const laneCosts = (l: LaneDTO | null) => ({
+    tolls: l?.tolls ? String(l.tolls) : "",
+    portFees: l?.portFees ? String(l.portFees) : "",
+    lumperFees: l?.lumperFees ? String(l.lumperFees) : "",
     detentionLayover: "",
     escortPermits: "",
-    otherCosts: "",
+    otherCosts: l?.otherCosts ? String(l.otherCosts) : "",
   });
+  const costsEnabled = (c: Record<LoadCostKey, string>) =>
+    Object.fromEntries(LOAD_COSTS.map((k) => [k, c[k] !== ""])) as Record<LoadCostKey, boolean>;
+  const [costs, setCosts] = useState<Record<LoadCostKey, string>>(() => laneCosts(initLane));
+  const [enabled, setEnabled] = useState<Record<LoadCostKey, boolean>>(() => costsEnabled(laneCosts(initLane)));
   const [fees, setFees] = useState({
     dispatch: company.defaultDispatchPct ? String(company.defaultDispatchPct) : "",
     factoring: company.defaultFactoringPct ? String(company.defaultFactoringPct) : "",
   });
+
+  /** Escolher uma rota fixa copia trajeto, frete, custos, cliente e equipamento padrão. */
+  const applyLane = (id: string) => {
+    setLaneId(id);
+    const l = lanes.find((x) => x.id === id);
+    if (!l) return;
+    setCustomerId(l.customerId);
+    setPickup(point(l.originLabel, l.originCity, l.originState, l.originCoords));
+    setDelivery(point(l.destinationLabel, l.destCity, l.destState, l.destinationCoords));
+    setStops(l.stops.map((st, i) => ({ id: Date.now() + i, value: st })));
+    setLoadedOv(null);
+    setDeadheadOv(null);
+    setMiles((m) => ({ ...m, gross: String(l.grossRate) }));
+    const c = laneCosts(l);
+    setCosts(c);
+    setEnabled(costsEnabled(c));
+    if (l.defaultTruckId && trucks.some((x) => x.id === l.defaultTruckId)) setTruckId(l.defaultTruckId);
+    if (l.defaultTrailerId) setTrailerId(l.defaultTrailerId);
+    if (l.defaultDriverId) setDriverId(l.defaultDriverId);
+  };
+  const customerLanes = customerId === NONE ? lanes : lanes.filter((l) => l.customerId === customerId);
 
   const truck = trucks.find((x) => x.id === truckId) ?? trucks[0];
   const trailer = trailers.find((x) => x.id === trailerId) ?? null;
@@ -176,7 +214,7 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
   const ready = loadedMiles > 0 && n(miles.gross) > 0 && n(miles.diesel) > 0;
   const canSubmit = ready && !!pickup && !!delivery;
 
-  const submit = (book: boolean) => {
+  const submit = (book: boolean, mode?: "PLANNED") => {
     if (!canSubmit) {
       toast.error(t("invalid"));
       return;
@@ -202,7 +240,9 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
           deadheadDriveHours: legs.deadhead?.hours ?? null,
           routingProvider: legs.loaded?.provider ?? null,
           loadNumber: lane.loadNumber || null,
-          brokerName: lane.brokerName || null,
+          brokerName: customerId === NONE ? lane.brokerName || null : null,
+          customerId: customerId === NONE ? null : customerId,
+          laneTemplateId: laneId === NONE ? null : laneId,
           pickupDate: lane.pickupDate || null,
           loadedMiles,
           deadheadMiles,
@@ -221,10 +261,11 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
           notes: null,
         },
         book,
+        mode,
       );
       if (res.ok) {
-        toast.success(book ? t("approved") : t("draftSaved"));
-        router.push("/routes");
+        toast.success(book ? t("approved") : mode ? t("plannedSaved") : t("draftSaved"));
+        router.push(mode ? `/planner?week=${lane.pickupDate}` : "/routes");
       } else {
         toast.error(tAll(res.error as never));
       }
@@ -324,6 +365,24 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
             <CardDescription>{tg("laneHint")}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-3">
+            {lanes.length > 0 && (
+              <Field name="laneTemplate" label={t("fixedLane")} hint={t("fixedLaneHint")} className="sm:col-span-3">
+                <Select value={laneId} onValueChange={(v) => (v === NONE ? setLaneId(NONE) : applyLane(v))}>
+                  <SelectTrigger id="laneTemplate" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>{t("noFixedLane")}</SelectItem>
+                    {customerLanes.map((l) => (
+                      <SelectItem key={l.id} value={l.id}>
+                        {l.customerName} · {l.name ? `${l.name} · ` : ""}
+                        {l.originCity}, {l.originState} → {l.destCity}, {l.destState}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
             <Field name="currentLocation" label={`${tg("current")} (${tc("optional")})`} hint={tg("currentHint")}>
               <LocationAutocomplete id="currentLocation" value={current} onChange={setCurrent} markerClassName="text-slate-500" />
             </Field>
@@ -372,9 +431,34 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
             <Field name="loadNumber" label={t("loadNumber")}>
               <Input id="loadNumber" value={lane.loadNumber} onChange={(e) => setLane({ ...lane, loadNumber: e.target.value })} />
             </Field>
-            <Field name="brokerName" label={t("broker")}>
-              <Input id="brokerName" value={lane.brokerName} onChange={(e) => setLane({ ...lane, brokerName: e.target.value })} placeholder="TQL, C.H. Robinson…" />
+            <Field name="customer" label={t("customer")}>
+              <Select
+                value={customerId}
+                onValueChange={(v) => {
+                  setCustomerId(v);
+                  if (laneId !== NONE && lanes.find((l) => l.id === laneId)?.customerId !== v) setLaneId(NONE);
+                  const f = customers.find((c) => c.id === v)?.factoringPct;
+                  if (f) setFees((x) => ({ ...x, factoring: String(f) }));
+                }}
+              >
+                <SelectTrigger id="customer" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>{t("noCustomer")}</SelectItem>
+                  {customers.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
+            {customerId === NONE && (
+              <Field name="brokerName" label={t("broker")}>
+                <Input id="brokerName" value={lane.brokerName} onChange={(e) => setLane({ ...lane, brokerName: e.target.value })} placeholder="TQL, C.H. Robinson…" />
+              </Field>
+            )}
           </CardContent>
         </Card>
 
@@ -568,8 +652,52 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
                 {t("approve")}
               </Button>
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" disabled={pending || !ready} onClick={() => submit(false, "PLANNED")}>
+                <CalendarPlus /> {t("schedule")}
+              </Button>
+              <Button variant="secondary" disabled={!canSubmit} onClick={() => setLaneDialog(true)}>
+                <Repeat /> {t("saveAsLane")}
+              </Button>
+            </div>
             <p className="text-xs text-muted-foreground">{t("approveHint")}</p>
           </div>
+        )}
+        {laneDialog && pickup && delivery && (
+          <SaveLaneDialog
+            customers={customers}
+            defaultCustomerId={customerId === NONE ? null : customerId}
+            defaultCustomerName={lane.brokerName}
+            defaultWeekday={new Date(`${lane.pickupDate}T12:00:00Z`).getUTCDay()}
+            onClose={() => setLaneDialog(false)}
+            onSaved={(id, custId) => {
+              setLaneId(id);
+              setCustomerId(custId);
+              router.refresh();
+            }}
+            route={{
+              originLabel: pickup.label,
+              originCity: pickup.city,
+              originState: pickup.state,
+              originCoords: { lat: pickup.lat, lon: pickup.lon },
+              destinationLabel: delivery.label,
+              destCity: delivery.city,
+              destState: delivery.state,
+              destinationCoords: { lat: delivery.lat, lon: delivery.lon },
+              stops: selectedStops.map((st) => ({ label: st.label, city: st.city, state: st.state, lat: st.lat, lon: st.lon })),
+              loadedMiles,
+              deadheadMiles,
+              estimatedDriveHours: legs.loaded?.hours ?? null,
+              grossRate: n(miles.gross),
+              tolls: loadCost("tolls"),
+              portFees: loadCost("portFees"),
+              lumperFees: loadCost("lumperFees"),
+              otherCosts: loadCost("otherCosts"),
+              defaultTruckId: truckId,
+              defaultTrailerId: trailer?.id ?? null,
+              defaultDriverId: driver?.id ?? null,
+            }}
+          />
         )}
       </div>
 

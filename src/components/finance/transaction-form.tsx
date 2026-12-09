@@ -29,6 +29,7 @@ export interface TxDTO {
   truckId: string | null;
   trailerId: string | null;
   driverId: string | null;
+  cardId: string | null;
   gallons: number | null;
   fuelState: string | null;
 }
@@ -37,6 +38,7 @@ export interface TxOptions {
   trucks: { id: string; label: string }[];
   trailers: { id: string; label: string }[];
   drivers: { id: string; label: string }[];
+  cards: { id: string; label: string; closingDay: number; dueDay: number }[];
 }
 
 const CHANNELS = ["DIRECT", "FACTORING", "ACH", "CHECK", "CARD", "CASH", "OTHER"] as const;
@@ -51,6 +53,10 @@ export function TransactionForm({ tx, options, onDone }: { tx?: TxDTO; options: 
   const { formAction, pending, fieldError } = useFormAction(saveTransaction, { onSuccess: onDone });
 
   const cats = categoriesFor(type);
+  const [channel, setChannel] = useState<string>(tx?.channel ?? NONE);
+  const [cardId, setCardId] = useState<string>(tx?.cardId ?? options.cards[0]?.id ?? NONE);
+  const selectedCard = options.cards.find((c) => c.id === cardId);
+  const usesCard = channel === "CARD" && options.cards.length > 0;
 
   return (
     <form action={formAction} className="grid gap-4">
@@ -124,7 +130,7 @@ export function TransactionForm({ tx, options, onDone }: { tx?: TxDTO; options: 
           </Select>
         </Field>
         <Field name="channel" label={t("channel")}>
-          <Select name="channel" defaultValue={tx?.channel ?? NONE}>
+          <Select name="channel" value={channel} onValueChange={setChannel}>
             <SelectTrigger id="channel" className="w-full">
               <SelectValue />
             </SelectTrigger>
@@ -138,6 +144,28 @@ export function TransactionForm({ tx, options, onDone }: { tx?: TxDTO; options: 
             </SelectContent>
           </Select>
         </Field>
+        {usesCard && (
+          <Field
+            name="cardId"
+            label={t("creditCard")}
+            hint={selectedCard ? t("cardCycleHint", { closing: selectedCard.closingDay, due: selectedCard.dueDay }) : undefined}
+            className="sm:col-span-2"
+          >
+            <Select name="cardId" value={cardId} onValueChange={setCardId}>
+              <SelectTrigger id="cardId" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>{t("cardNone")}</SelectItem>
+                {options.cards.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
         <Field name="trailerId" label={t("trailer")}>
           <Select name="trailerId" defaultValue={tx?.trailerId ?? NONE}>
             <SelectTrigger id="trailerId" className="w-full">

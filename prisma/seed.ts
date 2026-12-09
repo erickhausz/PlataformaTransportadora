@@ -14,6 +14,8 @@ import { PrismaClient, type Prisma, type TransactionCategory } from "../src/gene
 import { computeViability, estimateDays, truckFixedMonthly, type CompanyParams } from "../src/lib/calc/route-viability";
 import usCities from "../src/data/us-cities.json";
 import { seedMaintenance } from "./seed-maintenance";
+import { seedCards } from "./seed-cards";
+import { seedCustomers } from "./seed-customers";
 
 // Coordenadas das cidades das rotas de exemplo (base GeoNames embutida), para o mapa das cargas antigas
 const CITY_COORDS = new Map((usCities as [string, string, number, number, number][]).map(([n, st, lat, lon]) => [`${n}|${st}`, { lat, lon }]));
@@ -105,10 +107,13 @@ async function wipe() {
   const companyId = existing.companyId;
   // Ordem explícita: rotas/lançamentos referenciam caminhões com ON DELETE RESTRICT
   await db.maintenanceRecord.deleteMany({ where: { companyId } });
+  await db.paymentCard.deleteMany({ where: { companyId } });
   await db.maintenanceSchedule.deleteMany({ where: { companyId } });
   await db.transaction.deleteMany({ where: { companyId } });
   await db.recurringExpense.deleteMany({ where: { companyId } });
   await db.route.deleteMany({ where: { companyId } });
+  await db.laneTemplate.deleteMany({ where: { companyId } });
+  await db.customer.deleteMany({ where: { companyId } });
   await db.dieselPrice.deleteMany({ where: { companyId } });
   await db.driver.deleteMany({ where: { companyId } });
   await db.trailer.deleteMany({ where: { companyId } });
@@ -521,6 +526,9 @@ async function main() {
     },
   });
 
+  const cardPurchases = await seedCards(db, company.id);
+  await seedCustomers(db, company.id);
+  console.log(`✔ Cartões: 2 cartões e ${cardPurchases} compras em faturas.`);
   const maintenanceCount = await seedMaintenance(db, company.id);
   console.log(`✔ Manutenção: ${maintenanceCount} serviços e 4 planos por caminhão.`);
 
