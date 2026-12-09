@@ -1,0 +1,168 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { assertPermission } from "@/lib/session";
+import { typeOf } from "@/lib/finance/categories";
+import {
+  formToObject,
+  optionalDate,
+  optionalNumber,
+  optionalText,
+  requiredText,
+  runAction,
+  stateCode,
+  zodFieldErrors,
+  type ActionResult,
+} from "@/server/action-utils";
+import type { TransactionCategory } from "@/generated/prisma/enums";
+
+const CATEGORIES = [
+  "FREIGHT_REVENUE", "LUMPER_REIMBURSEMENT", "DETENTION_REVENUE", "TONU_REVENUE", "FUEL_SURCHARGE", "OTHER_INCOME",
+  "FUEL", "DRIVER_PAYROLL", "TOLLS", "PORT_TERMINAL_FEES", "LUMPER_FEES", "DETENTION_LAYOVER", "ESCORT_PERMITS",
+  "DISPATCH_FEES", "FACTORING_FEES", "REPAIRS_MAINTENANCE", "TIRES", "INSURANCE", "EQUIPMENT_PAYMENT", "TRAILER_RENTAL",
+  "ELD_TELEMATICS", "LICENSES_PERMITS", "TAXES_IFTA_2290", "ADMINISTRATIVE", "OTHER_EXPENSE",
+] as const satisfies readonly TransactionCategory[];
+
+const ref = z.preprocess((v) => (v === "" || v === "none" || v === undefined ? null : v), z.string().nullable());
+
+const txSchema = z.object({
+  id: optionalText,
+  category: z.enum(CATEGORIES),
+  status: z.enum(["PROJECTED", "CONFIRMED", "VOID"]).default("CONFIRMED"),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "validation.required"),
+  paidAt: optionalDate,
+  dueDate: optionalDate,
+  amount: z.coerce.number().positive("validation.positive"),
+  description: requiredText,
+  vendor: optionalText,
+  reference: optionalText,
+  channel: z.preprocess((v) => (v === "" || v === "none" ? null : v), z.enum(["DIRECT", "FACTORING", "CARD", "ACH", "CHECK", "CASH", "OTHER"]).nullable()),
+  truckId: ref,
+  trailerId: ref,
+  driverId: ref,
+  gallons: optionalNumber,
+  fuelState: stateCode,
+});
+
+export async function saveTransaction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await assertPermission("finance:write");
+    const parsed = txSchema.safeParse(formToObject(formData));
+    if (!parsed.success) return { ok: false, error: "validation.invalid", fieldErrors: zodFieldErrors(parsed.error) };
+    const { id, date, ...d } = parsed.data;
+
+    // Vínculos precisam pertencer à mesma empresa
+    const [truckOk, trailerOk, driverOk] = await Promise.all([
+      d.truckId ? db.truck.count({ where: { id: d.truckId, companyId: user.companyId } }) : 1,
+      d.trailerId ? db.trailer.count({ where: { id: d.trailerId, companyId: user.companyId } }) : 1,
+      d.driverId ? db.driver.count({ where: { id: d.driverId, companyId: user.companyId } }) : 1,
+    ]);
+    if (!truckOk || !trailerOk || !driverOk) return { ok: false, error: "validation.invalid" };
+
+    const data = {
+      ...d,
+      // O tipo é derivado da categoria: impossível lançar "Diesel" como receita
+      type: typeOf(d.category),
+      date: new Date(`${date}T00:00:00.000Z`),
+      // Sem vencimento informado, vence na própria data de competência
+      dueDate: d.dueDate ?? new Date(`${date}T00:00:00.000Z`),
+      // Lançamento com baixa registrada já é realizado
+      status: d.paidAt && d.status === "PROJECTED" ? ("CONFIRMED" as const) : d.status,
+      gallons: d.category === "FUEL" ? d.gallons : null,
+      fuelState: d.category === "FUEL" ? d.fuelState : null,
+    };
+
+    if (id) await db.transaction.update({ where: { id, companyId: user.companyId }, data });
+    else await db.transaction.create({ data: { ...data, companyId: user.companyId, createdById: user.id } });
+
+    revalidatePath("/finance", "layout");
+    revalidatePath("/dashboard");
+    return { ok: true };
+  });
+}
+
+export async function deleteTransaction(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await assertPermission("finance:write");
+    await db.transaction.delete({ where: { id, companyId: user.companyId } });
+    revalidatePath("/finance", "layout");
+    revalidatePath("/dashboard");
+    return { ok: true };
+  });
+}
+
+/** Previsto → realizado (o valor pode ter sido ajustado antes pela edição). */
+export async function confirmTransaction(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await assertPermission("finance:write");
+    await db.transaction.update({
+      where: { id, companyId: user.companyId, status: "PROJECTED" },
+      data: { status: "CONFIRMED", paidAt: new Date() },
+    });
+    revalidatePath("/finance", "layout");
+    revalidatePath("/dashboard");
+    return { ok: true };
+  });
+}
+
+// ─── Baixas ─────────────────────────────────────────────────────
+
+const settleSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1).max(500),
+  paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  channel: z.enum(["DIRECT", "FACTORING", "CARD", "ACH", "CHECK", "CASH", "OTHER"]).nullable().optional(),
+  reference: z.string().trim().max(120).nullable().optional(),
+  // Valor efetivamente pago/recebido: só permitido em baixa individual
+  amount: z.number().positive().optional(),
+});
+
+/**
+ * Dá baixa (registra pagamento/recebimento) em um ou vários lançamentos.
+ * Lançamento previsto vira realizado. Anulados e já baixados são ignorados.
+ */
+export async function settleTransactions(input: z.input<typeof settleSchema>): Promise<ActionResult<{ count: number }>> {
+  return runAction(async () => {
+    const user = await assertPermission("finance:write");
+    const parsed = settleSchema.safeParse(input);
+    if (!parsed.success || (parsed.data.amount !== undefined && parsed.data.ids.length !== 1)) {
+      return { ok: false, error: "validation.invalid" };
+    }
+    const { ids, paidAt, channel, reference, amount } = parsed.data;
+    const res = await db.transaction.updateMany({
+      where: { id: { in: ids }, companyId: user.companyId, paidAt: null, status: { not: "VOID" } },
+      data: {
+        paidAt: new Date(`${paidAt}T00:00:00.000Z`),
+        status: "CONFIRMED",
+        ...(channel ? { channel } : {}),
+        ...(reference ? { reference } : {}),
+        ...(amount !== undefined ? { amount } : {}),
+      },
+    });
+    revalidatePath("/finance", "layout");
+    revalidatePath("/dashboard");
+    return { ok: true, data: { count: res.count } };
+  });
+}
+
+/** Estorna a baixa: o lançamento volta a ficar em aberto (continua realizado na competência). */
+export async function unsettleTransaction(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await assertPermission("finance:write");
+    await db.transaction.update({ where: { id, companyId: user.companyId }, data: { paidAt: null } });
+    revalidatePath("/finance", "layout");
+    return { ok: true };
+  });
+}
+
+export async function deleteTransactions(ids: string[]): Promise<ActionResult<{ count: number }>> {
+  return runAction(async () => {
+    const user = await assertPermission("finance:write");
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 500) return { ok: false, error: "validation.invalid" };
+    const res = await db.transaction.deleteMany({ where: { id: { in: ids }, companyId: user.companyId } });
+    revalidatePath("/finance", "layout");
+    revalidatePath("/dashboard");
+    return { ok: true, data: { count: res.count } };
+  });
+}

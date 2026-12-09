@@ -1,0 +1,642 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { toast } from "sonner";
+import { ArrowDown, ArrowUp, CheckCircle2, CircleCheck, CircleX, Info, Loader2, Plus, RotateCcw, Save, TriangleAlert, X } from "lucide-react";
+import { computeViability, estimateDays, estimateDaysFromHours, type CompanyParams, type Viability } from "@/lib/calc/route-viability";
+import { formatDate, formatGallons, formatMiles, formatPct, formatRate, formatUsd } from "@/lib/format";
+import { formatDriveTime, type LocationValue, type RouteLeg } from "@/lib/geo/types";
+import { cn } from "@/lib/utils";
+import { saveRoute } from "@/server/actions/routes";
+import type { DriverDTO, TrailerDTO, TruckDTO } from "@/server/queries/fleet";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Field, NumberInput } from "@/components/forms/field";
+import { CostBreakdownChart } from "@/components/charts/cost-breakdown-chart";
+import { LocationAutocomplete } from "@/components/geo/LocationAutocomplete";
+import { RouteMapCard } from "@/components/geo/route-map-card";
+import { useRouteLegs } from "@/components/geo/use-route-legs";
+
+type Company = CompanyParams & { avgMilesPerDay: number; defaultDispatchPct: number; defaultFactoringPct: number };
+
+interface Props {
+  trucks: TruckDTO[];
+  trailers: TrailerDTO[];
+  drivers: DriverDTO[];
+  company: Company;
+  diesel: { price: number; date: string; region: string | null } | null;
+  canSave: boolean;
+}
+
+const LOAD_COSTS = ["tolls", "portFees", "lumperFees", "detentionLayover", "escortPermits", "otherCosts"] as const;
+type LoadCostKey = (typeof LOAD_COSTS)[number];
+
+const NONE = "none";
+const n = (v: string) => {
+  const x = Number(v);
+  return Number.isFinite(x) && x > 0 ? x : 0;
+};
+
+/**
+ * Milhas editadas à mão valem só para o cálculo de rota em que foram digitadas:
+ * se o usuário troca a coleta/entrega, a nova distância calculada volta a valer.
+ */
+type MilesOverride = { value: string; legKey: string | null };
+const legKey = (l: RouteLeg | null) => (l ? `${l.miles}|${l.hours}|${l.provider}` : null);
+function resolveMiles(leg: RouteLeg | null, ov: MilesOverride | null) {
+  const key = legKey(leg);
+  const manual = !!ov && ov.legKey === key;
+  const value = manual ? ov!.value : leg ? String(leg.miles) : (ov?.value ?? "");
+  return { value, manual, key };
+}
+
+const VERDICT: Record<Viability, { icon: typeof CircleCheck; className: string; iconClass: string }> = {
+  GREEN: { icon: CircleCheck, className: "border-status-good/50 bg-status-good/10", iconClass: "text-status-good" },
+  YELLOW: { icon: TriangleAlert, className: "border-status-warning/60 bg-status-warning/15", iconClass: "text-status-warning" },
+  RED: { icon: CircleX, className: "border-status-critical/50 bg-status-critical/10", iconClass: "text-status-critical" },
+};
+
+export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canSave }: Props) {
+  const t = useTranslations("analyzer");
+  const tc = useTranslations("common");
+  const tv = useTranslations("enums.viability");
+  const tAll = useTranslations();
+  const tg = useTranslations("geo");
+  const locale = useLocale();
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+
+  const driverForTruck = (truckId: string) => drivers.find((d) => d.defaultTruckId === truckId)?.id ?? NONE;
+  const [truckId, setTruckId] = useState(trucks[0].id);
+  const [trailerId, setTrailerId] = useState<string>(NONE);
+  const [driverId, setDriverId] = useState<string>(() => driverForTruck(trucks[0].id));
+
+  // Pontos da viagem escolhidos no autocomplete (texto formatado + coordenadas)
+  const [current, setCurrent] = useState<LocationValue | null>(null);
+  const [pickup, setPickup] = useState<LocationValue | null>(null);
+  const [delivery, setDelivery] = useState<LocationValue | null>(null);
+  // Paradas intermediárias (coleta → paradas → entrega); id estável para a lista
+  const [stops, setStops] = useState<{ id: number; value: LocationValue | null }[]>([]);
+  const selectedStops = stops.flatMap((s) => (s.value ? [s.value] : []));
+  const legs = useRouteLegs(current, pickup, delivery, selectedStops);
+  const moveStop = (index: number, delta: number) =>
+    setStops((list) => {
+      const next = [...list];
+      const [item] = next.splice(index, 1);
+      next.splice(index + delta, 0, item);
+      return next;
+    });
+  const [loadedOv, setLoadedOv] = useState<MilesOverride | null>(null);
+  const [deadheadOv, setDeadheadOv] = useState<MilesOverride | null>(null);
+  const loadedField = resolveMiles(legs.loaded, loadedOv);
+  const deadheadField = resolveMiles(legs.deadhead, deadheadOv);
+
+  const [lane, setLane] = useState({
+    loadNumber: "",
+    brokerName: "",
+    pickupDate: new Date().toISOString().slice(0, 10),
+  });
+  const [miles, setMiles] = useState({ gross: "", diesel: diesel ? String(diesel.price) : "" });
+  // Dias e horas de reefer são estimados automaticamente até o usuário editá-los
+  const [daysOverride, setDaysOverride] = useState<string | null>(null);
+  const [reeferOverride, setReeferOverride] = useState<string | null>(null);
+  const [enabled, setEnabled] = useState<Record<LoadCostKey, boolean>>({
+    tolls: false,
+    portFees: false,
+    lumperFees: false,
+    detentionLayover: false,
+    escortPermits: false,
+    otherCosts: false,
+  });
+  const [costs, setCosts] = useState<Record<LoadCostKey, string>>({
+    tolls: "",
+    portFees: "",
+    lumperFees: "",
+    detentionLayover: "",
+    escortPermits: "",
+    otherCosts: "",
+  });
+  const [fees, setFees] = useState({
+    dispatch: company.defaultDispatchPct ? String(company.defaultDispatchPct) : "",
+    factoring: company.defaultFactoringPct ? String(company.defaultFactoringPct) : "",
+  });
+
+  const truck = trucks.find((x) => x.id === truckId) ?? trucks[0];
+  const trailer = trailers.find((x) => x.id === trailerId) ?? null;
+  const driver = drivers.find((x) => x.id === driverId) ?? null;
+  const isReefer = !!trailer?.reeferGallonsPerHour;
+
+  const loadedMiles = n(loadedField.value);
+  const deadheadMiles = n(deadheadField.value);
+  // Com rota calculada, os dias saem do tempo de direção (HOS: 11 h/dia); sem ela, da média de milhas/dia
+  const driveHours = (legs.loaded?.hours ?? 0) + (legs.deadhead?.hours ?? 0);
+  const daysFromRoute = !!legs.loaded && !loadedField.manual;
+  const autoDays = daysFromRoute ? estimateDaysFromHours(driveHours) : estimateDays(loadedMiles + deadheadMiles, company.avgMilesPerDay);
+  const estimatedDays = daysOverride !== null ? n(daysOverride) || autoDays : autoDays;
+  const autoReefer = Math.round((loadedMiles / Math.max(company.avgMilesPerDay, 1)) * 24);
+  const reeferHours = isReefer ? (reeferOverride !== null ? n(reeferOverride) : autoReefer) : 0;
+
+  const loadCost = (k: LoadCostKey) => (enabled[k] ? n(costs[k]) : 0);
+
+  const result = useMemo(
+    () =>
+      computeViability(
+        {
+          loadedMiles,
+          deadheadMiles,
+          grossRate: n(miles.gross),
+          dieselPrice: n(miles.diesel),
+          estimatedDays,
+          reeferHours,
+          tolls: loadCost("tolls"),
+          portFees: loadCost("portFees"),
+          lumperFees: loadCost("lumperFees"),
+          detentionLayover: loadCost("detentionLayover"),
+          escortPermits: loadCost("escortPermits"),
+          otherCosts: loadCost("otherCosts"),
+          dispatchFeePct: n(fees.dispatch),
+          factoringFeePct: n(fees.factoring),
+        },
+        truck,
+        trailer,
+        driver,
+        company,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [loadedMiles, deadheadMiles, miles, estimatedDays, reeferHours, enabled, costs, fees, truck, trailer, driver, company],
+  );
+
+  const ready = loadedMiles > 0 && n(miles.gross) > 0 && n(miles.diesel) > 0;
+  const canSubmit = ready && !!pickup && !!delivery;
+
+  const submit = (book: boolean) => {
+    if (!canSubmit) {
+      toast.error(t("invalid"));
+      return;
+    }
+    startTransition(async () => {
+      const res = await saveRoute(
+        {
+          truckId,
+          trailerId: trailer?.id ?? null,
+          driverId: driver?.id ?? null,
+          originCity: pickup!.city,
+          originState: pickup!.state,
+          destCity: delivery!.city,
+          destState: delivery!.state,
+          currentLocation: current?.label ?? null,
+          currentCoords: current ? { lat: current.lat, lon: current.lon } : null,
+          originLabel: pickup!.label,
+          originCoords: { lat: pickup!.lat, lon: pickup!.lon },
+          destinationLabel: delivery!.label,
+          destinationCoords: { lat: delivery!.lat, lon: delivery!.lon },
+          stops: selectedStops.map((st) => ({ label: st.label, city: st.city, state: st.state, lat: st.lat, lon: st.lon })),
+          estimatedDriveHours: legs.loaded?.hours ?? null,
+          deadheadDriveHours: legs.deadhead?.hours ?? null,
+          routingProvider: legs.loaded?.provider ?? null,
+          loadNumber: lane.loadNumber || null,
+          brokerName: lane.brokerName || null,
+          pickupDate: lane.pickupDate || null,
+          loadedMiles,
+          deadheadMiles,
+          grossRate: n(miles.gross),
+          dieselPrice: n(miles.diesel),
+          estimatedDays,
+          reeferHours,
+          tolls: loadCost("tolls"),
+          portFees: loadCost("portFees"),
+          lumperFees: loadCost("lumperFees"),
+          detentionLayover: loadCost("detentionLayover"),
+          escortPermits: loadCost("escortPermits"),
+          otherCosts: loadCost("otherCosts"),
+          dispatchFeePct: n(fees.dispatch),
+          factoringFeePct: n(fees.factoring),
+          notes: null,
+        },
+        book,
+      );
+      if (res.ok) {
+        toast.success(book ? t("approved") : t("draftSaved"));
+        router.push("/routes");
+      } else {
+        toast.error(tAll(res.error as never));
+      }
+    });
+  };
+
+  const verdict = VERDICT[result.viability];
+  const breakdown = result.breakdown.map((b) => ({ label: t(`costs.${b.key}`), amount: b.amount }));
+
+  const metrics = [
+    { label: t("grossRpm"), hint: t("grossRpmHint"), value: `${formatRate(result.grossRpm)}${tc("perMile")}` },
+    { label: t("realRpm"), hint: t("realRpmHint"), value: `${formatRate(result.realRpm)}${tc("perMile")}` },
+    { label: t("cpm"), hint: t("cpmHint"), value: `${formatRate(result.cpm)}${tc("perMile")}` },
+    { label: t("profitPerMile"), value: `${formatRate(result.profitPerMile)}${tc("perMile")}` },
+    { label: t("totalCost"), value: formatUsd(result.totalCost) },
+    { label: t("breakEven"), value: formatUsd(result.breakEvenRate) },
+    { label: t("totalMiles"), value: formatMiles(result.totalMiles) },
+    { label: t("fuelGallons"), value: formatGallons(result.fuelGallons) },
+  ];
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start xl:grid-cols-[minmax(0,1fr)_440px]">
+      {/* ─── Inputs ─── */}
+      <div className="grid gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("equipment")}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-3">
+            <Field name="truck" label={t("truck")}>
+              <Select
+                value={truckId}
+                onValueChange={(v) => {
+                  setTruckId(v);
+                  const def = driverForTruck(v);
+                  if (def !== NONE) setDriverId(def);
+                }}
+              >
+                <SelectTrigger id="truck" className="w-full">
+                  <SelectValue placeholder={t("selectTruck")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {trucks.map((x) => (
+                    <SelectItem key={x.id} value={x.id}>
+                      {x.unitNumber} · {[x.make, x.model].filter(Boolean).join(" ")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field name="trailer" label={t("trailer")}>
+              <Select value={trailerId} onValueChange={setTrailerId}>
+                <SelectTrigger id="trailer" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>{t("noTrailer")}</SelectItem>
+                  {trailers.map((x) => (
+                    <SelectItem key={x.id} value={x.id}>
+                      {x.unitNumber}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field name="driver" label={t("driver")}>
+              <Select value={driverId} onValueChange={setDriverId}>
+                <SelectTrigger id="driver" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>{t("noDriver")}</SelectItem>
+                  {drivers.map((x) => (
+                    <SelectItem key={x.id} value={x.id}>
+                      {x.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <p className="flex items-start gap-1.5 text-xs text-muted-foreground sm:col-span-3">
+              <Info className="mt-px size-3.5 shrink-0" />
+              {t("pulledFrom", {
+                mpg: truck.mpg,
+                fixed: formatUsd(truck.fixedMonthly + (trailer?.monthlyPayment ?? 0)),
+                maint: formatRate(truck.maintenanceReservePerMile),
+                unit: truck.unitNumber,
+              })}
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* overflow-visible: a lista do autocomplete precisa ultrapassar a borda do card */}
+        <Card className="overflow-visible">
+          <CardHeader>
+            <CardTitle className="text-base">{t("lane")}</CardTitle>
+            <CardDescription>{tg("laneHint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-3">
+            <Field name="currentLocation" label={`${tg("current")} (${tc("optional")})`} hint={tg("currentHint")}>
+              <LocationAutocomplete id="currentLocation" value={current} onChange={setCurrent} markerClassName="text-slate-500" />
+            </Field>
+            <Field name="pickupLocation" label={tg("pickup")}>
+              <LocationAutocomplete id="pickupLocation" value={pickup} onChange={setPickup} markerClassName="text-blue-600" />
+            </Field>
+            <Field name="deliveryLocation" label={tg("delivery")}>
+              <LocationAutocomplete id="deliveryLocation" value={delivery} onChange={setDelivery} markerClassName="text-green-600" />
+            </Field>
+            <div className="grid gap-2 sm:col-span-3">
+              {stops.map((st, i) => (
+                <div key={st.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+                  <span className="flex size-6 items-center justify-center rounded-full bg-violet-600 text-xs font-semibold text-white">{i + 1}</span>
+                  <LocationAutocomplete
+                    id={`stop-${st.id}`}
+                    value={st.value}
+                    placeholder={tg("stopN", { n: i + 1 })}
+                    markerClassName="text-violet-600"
+                    onChange={(v) => setStops((list) => list.map((x) => (x.id === st.id ? { ...x, value: v } : x)))}
+                  />
+                  <div className="flex">
+                    <Button type="button" variant="ghost" size="icon-sm" disabled={i === 0} onClick={() => moveStop(i, -1)} aria-label={tg("moveUp")}>
+                      <ArrowUp />
+                    </Button>
+                    <Button type="button" variant="ghost" size="icon-sm" disabled={i === stops.length - 1} onClick={() => moveStop(i, 1)} aria-label={tg("moveDown")}>
+                      <ArrowDown />
+                    </Button>
+                    <Button type="button" variant="ghost" size="icon-sm" onClick={() => setStops((list) => list.filter((x) => x.id !== st.id))} aria-label={tg("removeStop")}>
+                      <X />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              {stops.length < 8 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setStops((list) => [...list, { id: Date.now(), value: null }])}>
+                    <Plus /> {tg("addStop")}
+                  </Button>
+                  <span className="text-xs text-muted-foreground">{tg("stopsHint")}</span>
+                </div>
+              )}
+            </div>
+            <Field name="pickupDate" label={t("pickupDate")}>
+              <Input id="pickupDate" type="date" value={lane.pickupDate} onChange={(e) => setLane({ ...lane, pickupDate: e.target.value })} />
+            </Field>
+            <Field name="loadNumber" label={t("loadNumber")}>
+              <Input id="loadNumber" value={lane.loadNumber} onChange={(e) => setLane({ ...lane, loadNumber: e.target.value })} />
+            </Field>
+            <Field name="brokerName" label={t("broker")}>
+              <Input id="brokerName" value={lane.brokerName} onChange={(e) => setLane({ ...lane, brokerName: e.target.value })} placeholder="TQL, C.H. Robinson…" />
+            </Field>
+          </CardContent>
+        </Card>
+
+        <RouteMapCard
+          map={{
+            current,
+            pickup,
+            delivery,
+            stops: selectedStops,
+            deadheadPath: legs.deadhead?.geometry ?? null,
+            loadedPath: legs.loaded?.geometry ?? null,
+          }}
+          deadhead={legs.deadhead}
+          loaded={legs.loaded}
+          loading={legs.loading}
+          error={legs.error}
+          provider={legs.loaded?.provider ?? legs.deadhead?.provider ?? null}
+        />
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("milesAndRate")}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <MilesField
+              id="loaded"
+              label={t("loadedMiles")}
+              leg={legs.loaded}
+              loading={legs.loading && !!pickup && !!delivery}
+              field={loadedField}
+              placeholder="370"
+              onChange={(value) => setLoadedOv({ value, legKey: loadedField.key })}
+              onReset={() => setLoadedOv(null)}
+            />
+            <MilesField
+              id="deadhead"
+              label={t("deadheadMiles")}
+              leg={legs.deadhead}
+              loading={legs.loading && !!current && !!pickup}
+              field={deadheadField}
+              placeholder="25"
+              onChange={(value) => setDeadheadOv({ value, legKey: deadheadField.key })}
+              onReset={() => setDeadheadOv(null)}
+            />
+            <Field name="gross" label={t("grossRate")}>
+              <NumberInput id="gross" prefix="$" value={miles.gross} onChange={(e) => setMiles({ ...miles, gross: e.target.value })} placeholder="1450" />
+            </Field>
+            <Field
+              name="diesel"
+              label={t("dieselPrice")}
+              hint={diesel ? t("dieselHint", { price: formatRate(diesel.price), date: formatDate(diesel.date, locale) }) : t("dieselNone")}
+            >
+              <NumberInput id="diesel" prefix="$" suffix={tc("perGallon")} value={miles.diesel} onChange={(e) => setMiles({ ...miles, diesel: e.target.value })} />
+            </Field>
+            <Field
+              name="days"
+              label={t("estimatedDays")}
+              hint={
+                daysFromRoute
+                  ? tg("daysFromDriveTime", { time: formatDriveTime(driveHours, { h: tg("hoursShort"), min: tg("minutesShort") }) })
+                  : t("estimatedDaysHint", { milesPerDay: company.avgMilesPerDay })
+              }
+            >
+              <NumberInput id="days" step="0.5" value={daysOverride ?? String(autoDays)} onChange={(e) => setDaysOverride(e.target.value)} />
+            </Field>
+            {isReefer && (
+              <Field name="reeferHours" label={t("reeferHours")}>
+                <NumberInput
+                  id="reeferHours"
+                  step="1"
+                  suffix="hr"
+                  value={reeferOverride ?? String(autoReefer)}
+                  onChange={(e) => setReeferOverride(e.target.value)}
+                />
+              </Field>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("loadCosts")}</CardTitle>
+            <CardDescription>{t("loadCostsHint")}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            {LOAD_COSTS.map((k) => (
+              <div key={k} className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 sm:grid-cols-[auto_1fr_180px]">
+                <Switch
+                  id={`toggle-${k}`}
+                  checked={enabled[k]}
+                  onCheckedChange={(v) => setEnabled({ ...enabled, [k]: v })}
+                  aria-label={t(k)}
+                />
+                <Label htmlFor={`toggle-${k}`} className="font-normal">
+                  {t(k)}
+                </Label>
+                {enabled[k] && (
+                  <div className="col-span-2 sm:col-span-1">
+                    <NumberInput
+                      aria-label={t(k)}
+                      prefix="$"
+                      autoFocus
+                      value={costs[k]}
+                      onChange={(e) => setCosts({ ...costs, [k]: e.target.value })}
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
+            <Separator className="my-1" />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field name="dispatchFee" label={t("dispatchFeePct")}>
+                <NumberInput id="dispatchFee" suffix="%" value={fees.dispatch} onChange={(e) => setFees({ ...fees, dispatch: e.target.value })} placeholder="0" />
+              </Field>
+              <Field name="factoringFee" label={t("factoringFeePct")}>
+                <NumberInput id="factoringFee" suffix="%" value={fees.factoring} onChange={(e) => setFees({ ...fees, factoring: e.target.value })} placeholder="0" />
+              </Field>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ─── Resultados ─── */}
+      <div className="grid gap-4 lg:sticky lg:top-20">
+        <Card className={cn("border-2 transition-colors", ready ? verdict.className : "border-dashed")}>
+          <CardContent className="grid gap-4">
+            <div className="flex items-center gap-3">
+              {ready ? (
+                <verdict.icon className={cn("size-9 shrink-0", verdict.iconClass)} aria-hidden />
+              ) : (
+                <Info className="size-9 shrink-0 text-muted-foreground" aria-hidden />
+              )}
+              <div>
+                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("results")}</p>
+                <p className="text-lg font-semibold">{ready ? tv(result.viability) : "—"}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-xs text-muted-foreground">{t("netProfit")}</p>
+                <p className={cn("text-2xl font-semibold tabular-nums", result.netProfit < 0 && "text-status-critical")}>
+                  {formatUsd(result.netProfit)}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">{t("margin")}</p>
+                <p className={cn("text-2xl font-semibold tabular-nums", result.marginPct < 0 && "text-status-critical")}>
+                  {formatPct(result.marginPct)}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+              {metrics.map((m) => (
+                <div key={m.label}>
+                  <dt className="text-xs text-muted-foreground" title={m.hint}>
+                    {m.label}
+                  </dt>
+                  <dd className="font-semibold tabular-nums">{m.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("breakdown")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {breakdown.length > 0 ? (
+              <CostBreakdownChart data={breakdown} total={result.totalCost} />
+            ) : (
+              <p className="py-6 text-center text-sm text-muted-foreground">{t("breakdownEmpty")}</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {canSave && (
+          <div className="grid gap-2">
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" size="lg" disabled={pending || !ready} onClick={() => submit(false)}>
+                <Save /> {t("saveDraft")}
+              </Button>
+              <Button size="lg" disabled={pending || !ready} onClick={() => submit(true)}>
+                {pending ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
+                {t("approve")}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("approveHint")}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Barra fixa no celular: veredito sempre visível enquanto se preenche o formulário */}
+      {ready && (
+        <div
+          className={cn(
+            "no-print fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t-2 bg-background/95 px-4 py-2.5 backdrop-blur lg:hidden",
+            verdict.className,
+          )}
+        >
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <verdict.icon className={cn("size-5", verdict.iconClass)} aria-hidden />
+            {tv(result.viability)}
+          </span>
+          <span className="text-sm font-semibold tabular-nums">
+            {formatUsd(result.netProfit)} · {formatPct(result.marginPct)}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Campo de milhas preenchido pela rota calculada, editável, com atalho para voltar ao valor calculado. */
+function MilesField({
+  id,
+  label,
+  leg,
+  loading,
+  field,
+  placeholder,
+  onChange,
+  onReset,
+}: {
+  id: string;
+  label: string;
+  leg: RouteLeg | null;
+  loading: boolean;
+  field: { value: string; manual: boolean };
+  placeholder: string;
+  onChange: (value: string) => void;
+  onReset: () => void;
+}) {
+  const tg = useTranslations("geo");
+  const units = { h: tg("hoursShort"), min: tg("minutesShort") };
+  const differs = field.manual && leg && Number(field.value) !== leg.miles;
+
+  return (
+    <div className="grid content-start gap-1.5">
+      <Label htmlFor={id} className="flex items-center gap-1.5">
+        {label}
+        {loading && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label={tg("calculating")} />}
+      </Label>
+      <NumberInput id={id} suffix="mi" step="0.1" value={field.value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+      {leg ? (
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <span>
+            {differs ? tg("calculatedWas", { miles: formatMiles(leg.miles) }) : tg("calculatedAuto")} · {formatDriveTime(leg.hours, units)}
+          </span>
+          {differs && (
+            <button type="button" onClick={onReset} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+              <RotateCcw className="size-3" /> {tg("useCalculated")}
+            </button>
+          )}
+        </p>
+      ) : null}
+    </div>
+  );
+}

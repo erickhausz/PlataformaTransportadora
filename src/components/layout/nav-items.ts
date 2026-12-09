@@ -1,0 +1,72 @@
+import {
+  BarChart3,
+  Calculator,
+  Container,
+  FileSpreadsheet,
+  LayoutDashboard,
+  Receipt,
+  Settings,
+  Truck,
+  Users,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
+import type { Permission } from "@/lib/permissions";
+
+export type NavKey =
+  | "dashboard"
+  | "analyzer"
+  | "routes"
+  | "trucks"
+  | "trailers"
+  | "drivers"
+  | "maintenance"
+  | "transactions"
+  | "incomeStatement"
+  | "settings";
+
+export interface NavItem {
+  key: NavKey;
+  href: string;
+  icon: LucideIcon;
+  permission: Permission;
+}
+
+export interface NavGroup {
+  key: "operations" | "fleet" | "finance" | "admin";
+  label?: "fleet" | "finance";
+  items: NavItem[];
+}
+
+export const NAV: NavGroup[] = [
+  {
+    key: "operations",
+    items: [
+      { key: "dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "finance:read" },
+      { key: "analyzer", href: "/analyzer", icon: Calculator, permission: "routes:read" },
+      { key: "routes", href: "/routes", icon: BarChart3, permission: "routes:read" },
+    ],
+  },
+  {
+    key: "fleet",
+    label: "fleet",
+    items: [
+      { key: "trucks", href: "/fleet/trucks", icon: Truck, permission: "fleet:read" },
+      { key: "trailers", href: "/fleet/trailers", icon: Container, permission: "fleet:read" },
+      { key: "drivers", href: "/fleet/drivers", icon: Users, permission: "fleet:read" },
+      { key: "maintenance", href: "/maintenance", icon: Wrench, permission: "fleet:read" },
+    ],
+  },
+  {
+    key: "finance",
+    label: "finance",
+    items: [
+      { key: "transactions", href: "/finance/transactions", icon: Receipt, permission: "finance:read" },
+      { key: "incomeStatement", href: "/finance/income-statement", icon: FileSpreadsheet, permission: "finance:read" },
+    ],
+  },
+  {
+    key: "admin",
+    items: [{ key: "settings", href: "/settings", icon: Settings, permission: "settings:write" }],
+  },
+];
