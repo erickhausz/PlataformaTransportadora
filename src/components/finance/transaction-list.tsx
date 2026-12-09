@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { ArrowDownLeft, ArrowUpRight, CircleCheck, MoreHorizontal, Pencil, Plus, Search, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CircleCheck, FileDown, MoreHorizontal, Paperclip, Pencil, Plus, Search, Trash2, Undo2, X } from "lucide-react";
 import { formatDateShort, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { deleteTransactions, unsettleTransaction } from "@/server/actions/transactions";
@@ -19,6 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TransactionForm, type TxDTO, type TxOptions } from "./transaction-form";
 import { SettleDialog, type SettleTarget } from "./settle-dialog";
+import { ReceiptViewer } from "./receipt-viewer";
+import { ReceiptExportDialog } from "./receipt-export-dialog";
 
 export type TxRow = TxDTO & { truckLabel: string | null; routeId: string | null; loadNumber: string | null };
 type TabKey = "all" | "receivable" | "payable" | "settled";
@@ -43,6 +45,7 @@ export function TransactionList({
   tabs,
   query,
   today,
+  period,
 }: {
   rows: TxRow[];
   options: TxOptions;
@@ -51,6 +54,7 @@ export function TransactionList({
   tabs: { key: TabKey; href: string }[];
   query: string;
   today: string;
+  period: { from: string; to: string };
 }) {
   const t = useTranslations("transactions");
   const te = useTranslations("enums");
@@ -65,6 +69,8 @@ export function TransactionList({
   const [settling, setSettling] = useState<SettleTarget | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState(query);
+  const [viewing, setViewing] = useState<TxRow | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   // Busca com debounce na URL (o servidor filtra e pagina)
   useEffect(() => {
@@ -176,8 +182,19 @@ export function TransactionList({
 
   const description = (r: TxRow) => (
     <div className="min-w-0">
-      <p className="truncate font-medium" title={r.description}>
-        {r.description}
+      <p className="flex min-w-0 items-center gap-1.5 font-medium" title={r.description}>
+        {r.receiptPath && (
+          <button
+            type="button"
+            onClick={() => setViewing(r)}
+            className="shrink-0 rounded p-0.5 text-primary hover:bg-primary/10"
+            aria-label={t("viewReceipt")}
+            title={t("viewReceipt")}
+          >
+            <Paperclip className="size-3.5" />
+          </button>
+        )}
+        <span className="truncate">{r.description}</span>
       </p>
       <p className="truncate text-xs text-muted-foreground">
         <span className="xl:hidden">{te(`category.${r.category}`)} · {r.truckLabel ?? t("overhead")}{r.vendor || r.reference ? " · " : ""}</span>
@@ -231,6 +248,9 @@ export function TransactionList({
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setExporting(true)} title={t("exportIfta")}>
+            <FileDown /> <span className="hidden lg:inline">{t("exportIfta")}</span>
+          </Button>
           <div className="relative flex-1 sm:w-64 sm:flex-none">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("searchPlaceholder")} className="pl-8" aria-label={t("searchPlaceholder")} />
@@ -346,6 +366,15 @@ export function TransactionList({
           </div>
         </div>
       )}
+
+      {viewing?.receiptPath && (
+        <ReceiptViewer
+          receipt={{ id: viewing.id, mime: viewing.receiptMime, name: viewing.receiptName }}
+          title={viewing.description}
+          onClose={() => setViewing(null)}
+        />
+      )}
+      {exporting && <ReceiptExportDialog from={period.from} to={period.to} onClose={() => setExporting(false)} />}
 
       {settling && <SettleDialog key={settling.ids.join(",")} target={settling} onClose={() => setSettling(null)} />}
 

@@ -171,6 +171,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/fin
         query={q}
         canWrite={can(user.role, "finance:write")}
         today={iso(today)!}
+        period={{ from: iso(filter.from)!, to: iso(filter.to)! }}
         options={{
           trucks: trucks.map((x) => ({ id: x.id, label: x.unitNumber })),
           trailers: trailers.map((x) => ({ id: x.id, label: x.unitNumber })),
@@ -196,6 +197,10 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/fin
           cardId: r.cardId,
           gallons: r.gallons === null ? null : num(r.gallons),
           fuelState: r.fuelState?.trim() ?? null,
+          pricePerGallon: r.pricePerGallon === null ? null : num(r.pricePerGallon),
+          receiptPath: r.receiptPath,
+          receiptName: r.receiptName,
+          receiptMime: r.receiptMime,
           truckLabel: r.truck?.unitNumber ?? null,
           routeId: r.route?.id ?? null,
           loadNumber: r.route?.loadNumber ?? null,

@@ -131,6 +131,9 @@ enum TransactionCategory {
   FACTORING_FEES
   REPAIRS_MAINTENANCE
   TIRES
+  PARTS_SUPPLIES
+  SCALE_FEES // balança CAT Scale
+  MEALS_PER_DIEM // refeições / per diem do motorista (dedução especial no IRS)
 
   // Despesas fixas / operacionais
   INSURANCE
@@ -461,8 +464,16 @@ model Transaction {
   cardId      String?
 
   // Combustível: base para IFTA (galões por estado)
-  gallons   Decimal? @db.Decimal(10, 3)
-  fuelState String?  @db.Char(2)
+  gallons        Decimal? @db.Decimal(10, 3)
+  fuelState      String?  @db.Char(2)
+  pricePerGallon Decimal? @db.Decimal(6, 3)
+
+  // Comprovante no Supabase Storage (bucket privado "receipts"): {companyId}/{ano}/{mês}/{uuid}.{ext}
+  receiptPath String?
+  receiptName String?
+  receiptMime String?
+  // Resultado bruto da leitura por IA, guardado para auditoria (IRS/IFTA)
+  receiptScan Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

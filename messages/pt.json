@@ -178,7 +178,10 @@
       "LICENSES_PERMITS": "Licenças e permissões (IRP, UCR)",
       "TAXES_IFTA_2290": "Impostos (IFTA / Form 2290)",
       "ADMINISTRATIVE": "Despesas administrativas",
-      "OTHER_EXPENSE": "Outras despesas"
+      "OTHER_EXPENSE": "Outras despesas",
+      "PARTS_SUPPLIES": "Peças e suprimentos",
+      "SCALE_FEES": "Balança / CAT Scale",
+      "MEALS_PER_DIEM": "Refeições / Per Diem"
     }
   },
   "trucks": {
@@ -485,7 +488,9 @@
     "paidAtHint": "Deixe em branco enquanto estiver em aberto.",
     "creditCard": "Cartão de crédito",
     "cardCycleHint": "Fecha no dia {closing} e vence no dia {due}. O vencimento acompanha a fatura.",
-    "cardNone": "Não é cartão de crédito (débito / avulso)"
+    "cardNone": "Não é cartão de crédito (débito / avulso)",
+    "viewReceipt": "Ver comprovante",
+    "exportIfta": "Relatório IFTA / IRS"
   },
   "incomeStatement": {
     "title": "DRE / Balancete",
@@ -889,5 +894,57 @@
     "unavailable": "Não foi possível consultar a EIA agora. Tente de novo em instantes.",
     "lastSync": "Última sincronização com a EIA: {when}. A tela consulta a EIA sozinha no máximo a cada 6 horas.",
     "neverSynced": "Ainda não sincronizado com a EIA."
+  },
+  "receipts": {
+    "receipt": "Comprovante",
+    "reading": "Lendo recibo com IA…",
+    "dropHere": "Arraste e solte o recibo aqui",
+    "takePhoto": "Tirar foto do recibo",
+    "attachFile": "Anexar PDF / imagem",
+    "dropHint": "JPG, PNG, WEBP ou PDF até 10 MB. A IA preenche valor, data, fornecedor, categoria e, no diesel, estado e galões (IFTA).",
+    "view": "Ver",
+    "remove": "Remover comprovante",
+    "tooLarge": "O arquivo passa de 10 MB.",
+    "errors": {
+      "too_large": "O arquivo passa de 10 MB.",
+      "bad_type": "Arquivo não suportado. Use JPG, PNG, WEBP ou PDF.",
+      "storage_not_configured": "O armazenamento de comprovantes não está configurado (faltam as variáveis do Supabase).",
+      "upload_failed": "Não foi possível enviar o comprovante. Tente de novo."
+    },
+    "scanned": "Recibo lido — revise os campos destacados",
+    "noAi": "Comprovante anexado. A leitura por IA está desligada (falta GEMINI_API_KEY): preencha os campos.",
+    "scanFailed": "Comprovante anexado, mas a IA não conseguiu ler. Preencha os campos.",
+    "reviewHint": "Os campos destacados foram preenchidos pela IA. Confira, escolha o caminhão/trailer e salve.",
+    "lowConfidence": "Leitura com baixa confiança: confira os valores.",
+    "iftaHint": "Estado do abastecimento (IFTA).",
+    "pricePerGallon": "Preço por galão",
+    "saveExpense": "Salvar despesa",
+    "viewError": "Não foi possível carregar o comprovante.",
+    "openNewTab": "Abrir em nova aba",
+    "download": "Baixar",
+    "exportTitle": "Relatório de despesas e IFTA",
+    "exportHint": "CSV com os galões de diesel por estado (fechamento trimestral do IFTA) e todas as despesas do período, cada uma com o link do comprovante válido por 7 dias (contabilidade/IRS).",
+    "from": "De",
+    "to": "Até",
+    "state": "Estado",
+    "stateHint": "Opcional — ex.: TX",
+    "allStates": "Todos os estados",
+    "receiptsOnly": "Só despesas com comprovante",
+    "downloadCsv": "Baixar CSV",
+    "iftaSummary": "IFTA — combustível por estado",
+    "gallons": "Galões",
+    "amount": "Valor",
+    "purchases": "Compras",
+    "expenseDetail": "Despesas",
+    "date": "Data",
+    "vendor": "Fornecedor",
+    "category": "Categoria",
+    "description": "Descrição",
+    "truck": "Caminhão",
+    "trailer": "Trailer",
+    "reference": "Referência",
+    "receiptLink": "Link do comprovante (7 dias)",
+    "linkUnavailable": "link indisponível",
+    "noReceipt": "sem comprovante"
   }
 }

@@ -1,0 +1,105 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+/**
+ * Comprovantes ficam no Supabase Storage, bucket privado "receipts", com a chave secreta
+ * (service role) usada só no servidor. O navegador nunca acessa o bucket direto: vê o
+ * arquivo por URL assinada e temporária.
+ */
+export const RECEIPTS_BUCKET = "receipts";
+export const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
+export const SIGNED_URL_SECONDS = 60 * 60;
+
+const EXT_BY_MIME: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+  "image/heif": "heif",
+  "application/pdf": "pdf",
+};
+export const ACCEPTED_MIME = Object.keys(EXT_BY_MIME);
+
+export class StorageNotConfiguredError extends Error {
+  constructor() {
+    super("storage_not_configured");
+  }
+}
+
+let client: SupabaseClient | null = null;
+let bucketReady = false;
+
+function storage() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new StorageNotConfiguredError();
+  client ??= createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return client;
+}
+
+/** Cria o bucket privado na primeira vez (idempotente). */
+async function ensureBucket(sb: SupabaseClient) {
+  if (bucketReady) return;
+  const { data } = await sb.storage.getBucket(RECEIPTS_BUCKET);
+  if (!data) {
+    const { error } = await sb.storage.createBucket(RECEIPTS_BUCKET, {
+      public: false,
+      fileSizeLimit: MAX_RECEIPT_BYTES,
+      allowedMimeTypes: ACCEPTED_MIME,
+    });
+    if (error && !/already exists/i.test(error.message)) throw error;
+  }
+  bucketReady = true;
+}
+
+function newPath(companyId: string, mime: string) {
+  const now = new Date();
+  return `${companyId}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}.${EXT_BY_MIME[mime] ?? "bin"}`;
+}
+
+/** Sobe o arquivo em {companyId}/{ano}/{mês}/{uuid}.{ext} e devolve o caminho no bucket. */
+export async function uploadReceipt(companyId: string, file: { bytes: Buffer; mime: string }) {
+  const sb = storage();
+  await ensureBucket(sb);
+  const path = newPath(companyId, file.mime);
+  const { error } = await sb.storage.from(RECEIPTS_BUCKET).upload(path, file.bytes, { contentType: file.mime, upsert: false });
+  if (error) throw error;
+  return path;
+}
+
+/**
+ * Upload direto do navegador ao Storage (arquivos grandes): a Vercel limita o corpo das
+ * requisições a ~4,5 MB, então o arquivo não passa pelo servidor. Devolve a URL assinada.
+ */
+export async function createSignedUpload(companyId: string, mime: string) {
+  const sb = storage();
+  await ensureBucket(sb);
+  const path = newPath(companyId, mime);
+  const { data, error } = await sb.storage.from(RECEIPTS_BUCKET).createSignedUploadUrl(path);
+  if (error || !data) throw error ?? new Error("signed_upload_failed");
+  return { path, signedUrl: data.signedUrl, token: data.token };
+}
+
+/** Baixa o arquivo do bucket (para a leitura por IA depois do upload direto). */
+export async function downloadReceipt(path: string) {
+  const { data, error } = await storage().storage.from(RECEIPTS_BUCKET).download(path);
+  if (error || !data) throw error ?? new Error("download_failed");
+  return Buffer.from(await data.arrayBuffer());
+}
+
+/** URL assinada temporária para ver ou baixar o comprovante. */
+export async function signedReceiptUrl(path: string, { download, seconds = SIGNED_URL_SECONDS }: { download?: string; seconds?: number } = {}) {
+  const { data, error } = await storage()
+    .storage.from(RECEIPTS_BUCKET)
+    .createSignedUrl(path, seconds, download ? { download } : undefined);
+  if (error || !data) throw error ?? new Error("signed_url_failed");
+  return data.signedUrl;
+}
+
+export async function deleteReceipt(path: string) {
+  await storage().storage.from(RECEIPTS_BUCKET).remove([path]);
+}
+
+/** O caminho precisa estar na pasta da empresa: impede vincular arquivo de outra empresa. */
+export const belongsToCompany = (path: string, companyId: string) => path.startsWith(`${companyId}/`) && !path.includes("..");

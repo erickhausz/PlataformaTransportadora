@@ -18,11 +18,13 @@ import {
   type ActionResult,
 } from "@/server/action-utils";
 import type { TransactionCategory } from "@/generated/prisma/enums";
+import { Prisma } from "@/generated/prisma/client";
+import { belongsToCompany, deleteReceipt } from "@/server/receipts/storage";
 
 const CATEGORIES = [
   "FREIGHT_REVENUE", "LUMPER_REIMBURSEMENT", "DETENTION_REVENUE", "TONU_REVENUE", "FUEL_SURCHARGE", "OTHER_INCOME",
   "FUEL", "DRIVER_PAYROLL", "TOLLS", "PORT_TERMINAL_FEES", "LUMPER_FEES", "DETENTION_LAYOVER", "ESCORT_PERMITS",
-  "DISPATCH_FEES", "FACTORING_FEES", "REPAIRS_MAINTENANCE", "TIRES", "INSURANCE", "EQUIPMENT_PAYMENT", "TRAILER_RENTAL",
+  "DISPATCH_FEES", "FACTORING_FEES", "REPAIRS_MAINTENANCE", "TIRES", "PARTS_SUPPLIES", "SCALE_FEES", "MEALS_PER_DIEM", "INSURANCE", "EQUIPMENT_PAYMENT", "TRAILER_RENTAL",
   "ELD_TELEMATICS", "LICENSES_PERMITS", "TAXES_IFTA_2290", "ADMINISTRATIVE", "OTHER_EXPENSE",
 ] as const satisfies readonly TransactionCategory[];
 
@@ -46,14 +48,32 @@ const txSchema = z.object({
   cardId: ref,
   gallons: optionalNumber,
   fuelState: stateCode,
+  pricePerGallon: optionalNumber,
+  // Comprovante já enviado ao Storage por /api/receipts/upload ("" = remover)
+  receiptPath: optionalText,
+  receiptName: optionalText,
+  receiptMime: optionalText,
+  receiptScan: optionalText,
 });
+
+/** Apaga do Storage arquivos que deixaram de estar vinculados (falha não bloqueia o lançamento). */
+async function dropReceipts(paths: (string | null | undefined)[]) {
+  await Promise.all(paths.filter((p): p is string => !!p).map((p) => deleteReceipt(p).catch(() => null)));
+}
 
 export async function saveTransaction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   return runAction(async () => {
     const user = await assertPermission("finance:write");
     const parsed = txSchema.safeParse(formToObject(formData));
     if (!parsed.success) return { ok: false, error: "validation.invalid", fieldErrors: zodFieldErrors(parsed.error) };
-    const { id, date, ...d } = parsed.data;
+    const { id, date, receiptPath, receiptName, receiptMime, receiptScan, ...d } = parsed.data;
+    if (receiptPath && !belongsToCompany(receiptPath, user.companyId)) return { ok: false, error: "validation.invalid" };
+    let scanJson: Prisma.InputJsonValue | typeof Prisma.DbNull = Prisma.DbNull;
+    try {
+      if (receiptScan) scanJson = JSON.parse(receiptScan) as Prisma.InputJsonValue;
+    } catch {
+      scanJson = Prisma.DbNull;
+    }
 
     // Vínculos precisam pertencer à mesma empresa
     const card = d.cardId
@@ -82,10 +102,18 @@ export async function saveTransaction(_prev: ActionResult | null, formData: Form
       status: d.paidAt && d.status === "PROJECTED" ? ("CONFIRMED" as const) : d.status,
       gallons: d.category === "FUEL" ? d.gallons : null,
       fuelState: d.category === "FUEL" ? d.fuelState : null,
+      pricePerGallon: d.category === "FUEL" ? (d.pricePerGallon ?? (d.gallons ? Math.round((d.amount / d.gallons) * 1000) / 1000 : null)) : null,
+      receiptPath: receiptPath ?? null,
+      receiptName: receiptPath ? receiptName : null,
+      receiptMime: receiptPath ? receiptMime : null,
+      ...(receiptScan !== null || !receiptPath ? { receiptScan: receiptPath ? scanJson : Prisma.DbNull } : {}),
     };
 
-    if (id) await db.transaction.update({ where: { id, companyId: user.companyId }, data });
-    else await db.transaction.create({ data: { ...data, companyId: user.companyId, createdById: user.id } });
+    if (id) {
+      const prev = await db.transaction.findFirst({ where: { id, companyId: user.companyId }, select: { receiptPath: true } });
+      await db.transaction.update({ where: { id, companyId: user.companyId }, data });
+      if (prev?.receiptPath && prev.receiptPath !== receiptPath) await dropReceipts([prev.receiptPath]);
+    } else await db.transaction.create({ data: { ...data, companyId: user.companyId, createdById: user.id } });
 
     revalidatePath("/finance", "layout");
     revalidatePath("/dashboard");
@@ -96,7 +124,8 @@ export async function saveTransaction(_prev: ActionResult | null, formData: Form
 export async function deleteTransaction(id: string): Promise<ActionResult> {
   return runAction(async () => {
     const user = await assertPermission("finance:write");
-    await db.transaction.delete({ where: { id, companyId: user.companyId } });
+    const tx = await db.transaction.delete({ where: { id, companyId: user.companyId } });
+    await dropReceipts([tx.receiptPath]);
     revalidatePath("/finance", "layout");
     revalidatePath("/dashboard");
     return { ok: true };
@@ -170,7 +199,9 @@ export async function deleteTransactions(ids: string[]): Promise<ActionResult<{ 
   return runAction(async () => {
     const user = await assertPermission("finance:write");
     if (!Array.isArray(ids) || ids.length === 0 || ids.length > 500) return { ok: false, error: "validation.invalid" };
+    const files = await db.transaction.findMany({ where: { id: { in: ids }, companyId: user.companyId, receiptPath: { not: null } }, select: { receiptPath: true } });
     const res = await db.transaction.deleteMany({ where: { id: { in: ids }, companyId: user.companyId } });
+    await dropReceipts(files.map((f) => f.receiptPath));
     revalidatePath("/finance", "layout");
     revalidatePath("/dashboard");
     return { ok: true, data: { count: res.count } };

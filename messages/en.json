@@ -178,7 +178,10 @@
       "LICENSES_PERMITS": "Licenses & permits (IRP, UCR)",
       "TAXES_IFTA_2290": "Taxes (IFTA / Form 2290)",
       "ADMINISTRATIVE": "Administrative",
-      "OTHER_EXPENSE": "Other expense"
+      "OTHER_EXPENSE": "Other expense",
+      "PARTS_SUPPLIES": "Parts & Supplies",
+      "SCALE_FEES": "Scale / CAT Scale",
+      "MEALS_PER_DIEM": "Meals / Per Diem"
     }
   },
   "trucks": {
@@ -485,7 +488,9 @@
     "paidAtHint": "Leave blank while it is still open.",
     "creditCard": "Credit card",
     "cardCycleHint": "Closes on day {closing}, due on day {due}. The due date follows the statement.",
-    "cardNone": "Not a credit card (debit / one-off)"
+    "cardNone": "Not a credit card (debit / one-off)",
+    "viewReceipt": "View receipt",
+    "exportIfta": "IFTA / IRS report"
   },
   "incomeStatement": {
     "title": "Income Statement",
@@ -889,5 +894,57 @@
     "unavailable": "Couldn't reach EIA right now. Try again shortly.",
     "lastSync": "Last EIA sync: {when}. Pages check EIA on their own at most every 6 hours.",
     "neverSynced": "Not synced with EIA yet."
+  },
+  "receipts": {
+    "receipt": "Receipt",
+    "reading": "Reading receipt with AI…",
+    "dropHere": "Drag & drop the receipt here",
+    "takePhoto": "Take photo of receipt",
+    "attachFile": "Attach PDF / image",
+    "dropHint": "JPG, PNG, WEBP or PDF up to 10 MB. AI fills in amount, date, vendor, category and, for diesel, state and gallons (IFTA).",
+    "view": "View",
+    "remove": "Remove receipt",
+    "tooLarge": "File is larger than 10 MB.",
+    "errors": {
+      "too_large": "File is larger than 10 MB.",
+      "bad_type": "Unsupported file. Use JPG, PNG, WEBP or PDF.",
+      "storage_not_configured": "Receipt storage isn't configured (Supabase variables missing).",
+      "upload_failed": "Couldn't upload the receipt. Try again."
+    },
+    "scanned": "Receipt read — review the highlighted fields",
+    "noAi": "Receipt attached. AI reading is off (GEMINI_API_KEY missing): fill in the fields.",
+    "scanFailed": "Receipt attached, but the AI couldn't read it. Fill in the fields.",
+    "reviewHint": "Fields highlighted were filled by AI. Check them, pick the truck/trailer and save.",
+    "lowConfidence": "Low confidence: double-check the values.",
+    "iftaHint": "State where you fueled (IFTA).",
+    "pricePerGallon": "Price per gallon",
+    "saveExpense": "Save expense",
+    "viewError": "Couldn't load the receipt.",
+    "openNewTab": "Open in new tab",
+    "download": "Download",
+    "exportTitle": "Expense & IFTA report",
+    "exportHint": "CSV with fuel gallons by state (IFTA quarterly) and every expense in the period, each with a receipt link valid for 7 days (IRS bookkeeping).",
+    "from": "From",
+    "to": "To",
+    "state": "State",
+    "stateHint": "Optional — e.g. TX",
+    "allStates": "All states",
+    "receiptsOnly": "Only expenses with a receipt",
+    "downloadCsv": "Download CSV",
+    "iftaSummary": "IFTA — fuel by state",
+    "gallons": "Gallons",
+    "amount": "Amount",
+    "purchases": "Purchases",
+    "expenseDetail": "Expenses",
+    "date": "Date",
+    "vendor": "Vendor",
+    "category": "Category",
+    "description": "Description",
+    "truck": "Truck",
+    "trailer": "Trailer",
+    "reference": "Reference",
+    "receiptLink": "Receipt link (7 days)",
+    "linkUnavailable": "link unavailable",
+    "noReceipt": "no receipt"
   }
 }
