@@ -5,7 +5,8 @@ import { requirePermission } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { listDrivers, listTrailers, listTrucks } from "@/server/queries/fleet";
 import { listCustomers, listLanes } from "@/server/queries/customers";
-import { getCompanyParams, getLatestDiesel } from "@/server/queries/analyzer";
+import { getCompanyParams } from "@/server/queries/analyzer";
+import { getDieselByRegion, syncDieselFromEia } from "@/server/eia-diesel";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -16,13 +17,15 @@ export const metadata = { title: "Route Analyzer" };
 export default async function AnalyzerPage({ searchParams }: { searchParams: Promise<{ lane?: string; date?: string }> }) {
   const user = await requirePermission("routes:read");
   const sp = await searchParams;
+  // Cache inteligente: só consulta a EIA se a última sincronização tem mais de 6 h; falha da EIA não trava a tela
+  await syncDieselFromEia(user.companyId).catch(() => null);
   const [t, trucks, trailers, drivers, company, diesel, customers, lanes] = await Promise.all([
     getTranslations("analyzer"),
     listTrucks(user.companyId, { activeOnly: true }),
     listTrailers(user.companyId, { activeOnly: true }),
     listDrivers(user.companyId, { activeOnly: true }),
     getCompanyParams(user.companyId),
-    getLatestDiesel(user.companyId),
+    getDieselByRegion(user.companyId),
     listCustomers(user.companyId),
     listLanes(user.companyId, { activeOnly: true }),
   ]);
@@ -49,7 +52,7 @@ export default async function AnalyzerPage({ searchParams }: { searchParams: Pro
           trailers={trailers}
           drivers={drivers}
           company={company}
-          diesel={diesel}
+          dieselPrices={diesel}
           canSave={can(user.role, "routes:write")}
           customers={customers.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name, factoringPct: c.defaultFactoringPct }))}
           lanes={lanes}

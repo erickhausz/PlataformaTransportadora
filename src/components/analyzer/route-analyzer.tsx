@@ -11,6 +11,8 @@ import { formatDriveTime, type LocationValue, type RouteLeg } from "@/lib/geo/ty
 import { cn } from "@/lib/utils";
 import { saveRoute } from "@/server/actions/routes";
 import type { LaneDTO } from "@/server/queries/customers";
+import type { DieselRegionPrice } from "@/server/eia-diesel";
+import { DieselSyncButton } from "@/components/shared/diesel-sync-button";
 import { SaveLaneDialog } from "@/components/customers/save-lane-dialog";
 import type { DriverDTO, TrailerDTO, TruckDTO } from "@/server/queries/fleet";
 import { Button } from "@/components/ui/button";
@@ -26,14 +28,18 @@ import { LocationAutocomplete } from "@/components/geo/LocationAutocomplete";
 import { RouteMapCard } from "@/components/geo/route-map-card";
 import { useRouteLegs } from "@/components/geo/use-route-legs";
 
-type Company = CompanyParams & { avgMilesPerDay: number; defaultDispatchPct: number; defaultFactoringPct: number };
+type Company = CompanyParams & {
+  avgMilesPerDay: number;
+  defaultDispatchPct: number;
+  defaultFactoringPct: number;
+};
 
 interface Props {
   trucks: TruckDTO[];
   trailers: TrailerDTO[];
   drivers: DriverDTO[];
   company: Company;
-  diesel: { price: number; date: string; region: string | null } | null;
+  dieselPrices: DieselRegionPrice[];
   canSave: boolean;
   customers: { id: string; name: string; factoringPct: number }[];
   lanes: LaneDTO[];
@@ -64,15 +70,27 @@ function resolveMiles(leg: RouteLeg | null, ov: MilesOverride | null) {
 }
 
 const VERDICT: Record<Viability, { icon: typeof CircleCheck; className: string; iconClass: string }> = {
-  GREEN: { icon: CircleCheck, className: "border-status-good/50 bg-status-good/10", iconClass: "text-status-good" },
-  YELLOW: { icon: TriangleAlert, className: "border-status-warning/60 bg-status-warning/15", iconClass: "text-status-warning" },
-  RED: { icon: CircleX, className: "border-status-critical/50 bg-status-critical/10", iconClass: "text-status-critical" },
+  GREEN: {
+    icon: CircleCheck,
+    className: "border-status-good/50 bg-status-good/10",
+    iconClass: "text-status-good",
+  },
+  YELLOW: {
+    icon: TriangleAlert,
+    className: "border-status-warning/60 bg-status-warning/15",
+    iconClass: "text-status-warning",
+  },
+  RED: {
+    icon: CircleX,
+    className: "border-status-critical/50 bg-status-critical/10",
+    iconClass: "text-status-critical",
+  },
 };
 
 const point = (label: string, city: string, state: string, c: { lat: number; lon: number } | null): LocationValue | null =>
   c ? { label, city, state, lat: c.lat, lon: c.lon } : null;
 
-export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canSave, customers, lanes, initialLaneId, initialDate }: Props) {
+export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices, canSave, customers, lanes, initialLaneId, initialDate }: Props) {
   const t = useTranslations("analyzer");
   const tc = useTranslations("common");
   const tv = useTranslations("enums.viability");
@@ -102,11 +120,13 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
     initLane ? point(initLane.destinationLabel, initLane.destCity, initLane.destState, initLane.destinationCoords) : null,
   );
   // Paradas intermediárias (coleta → paradas → entrega); id estável para a lista
-  const [stops, setStops] = useState<{ id: number; value: LocationValue | null }[]>(() =>
-    (initLane?.stops ?? []).map((st, i) => ({ id: i + 1, value: st })),
-  );
+  const [stops, setStops] = useState<{ id: number; value: LocationValue | null }[]>(() => (initLane?.stops ?? []).map((st, i) => ({ id: i + 1, value: st })));
   const selectedStops = stops.flatMap((s) => (s.value ? [s.value] : []));
-  const legs = useRouteLegs(current, pickup, delivery, selectedStops);
+  // Volta vazia: depois da entrega o caminhão retorna sem carga ao ponto de partida
+  // (posição atual, se informada; senão a coleta). Essas milhas entram como vazias.
+  const [returnEmpty, setReturnEmpty] = useState(false);
+  const returnTo = returnEmpty ? (current ?? pickup) : null;
+  const legs = useRouteLegs(current, pickup, delivery, selectedStops, returnTo);
   const moveStop = (index: number, delta: number) =>
     setStops((list) => {
       const next = [...list];
@@ -124,7 +144,19 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
     brokerName: "",
     pickupDate: initialDate || new Date().toISOString().slice(0, 10),
   });
-  const [miles, setMiles] = useState({ gross: initLane ? String(initLane.grossRate) : "", diesel: diesel ? String(diesel.price) : "" });
+  const [miles, setMiles] = useState({
+    gross: initLane ? String(initLane.grossRate) : "",
+    diesel: dieselPrices[0] ? String(dieselPrices[0].price) : "",
+  });
+  // Região do diesel: a média nacional por padrão; trocar a região preenche o preço dela
+  const [dieselList, setDieselList] = useState(dieselPrices);
+  const [dieselRegion, setDieselRegion] = useState(dieselPrices[0]?.region ?? "");
+  const dieselRef = dieselList.find((d) => d.region === dieselRegion) ?? null;
+  const pickDieselRegion = (region: string, list = dieselList) => {
+    setDieselRegion(region);
+    const p = list.find((d) => d.region === region);
+    if (p) setMiles((m) => ({ ...m, diesel: String(p.price) }));
+  };
   // Dias e horas de reefer são estimados automaticamente até o usuário editá-los
   const [daysOverride, setDaysOverride] = useState<string | null>(null);
   const [reeferOverride, setReeferOverride] = useState<string | null>(null);
@@ -136,8 +168,7 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
     escortPermits: "",
     otherCosts: l?.otherCosts ? String(l.otherCosts) : "",
   });
-  const costsEnabled = (c: Record<LoadCostKey, string>) =>
-    Object.fromEntries(LOAD_COSTS.map((k) => [k, c[k] !== ""])) as Record<LoadCostKey, boolean>;
+  const costsEnabled = (c: Record<LoadCostKey, string>) => Object.fromEntries(LOAD_COSTS.map((k) => [k, c[k] !== ""])) as Record<LoadCostKey, boolean>;
   const [costs, setCosts] = useState<Record<LoadCostKey, string>>(() => laneCosts(initLane));
   const [enabled, setEnabled] = useState<Record<LoadCostKey, boolean>>(() => costsEnabled(laneCosts(initLane)));
   const [fees, setFees] = useState({
@@ -172,9 +203,11 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
   const isReefer = !!trailer?.reeferGallonsPerHour;
 
   const loadedMiles = n(loadedField.value);
-  const deadheadMiles = n(deadheadField.value);
+  const returnMiles = returnEmpty ? (legs.returnEmpty?.miles ?? 0) : 0;
+  // Milhas vazias = deslocamento até a coleta + volta vazia (custeadas como deadhead)
+  const deadheadMiles = n(deadheadField.value) + returnMiles;
   // Com rota calculada, os dias saem do tempo de direção (HOS: 11 h/dia); sem ela, da média de milhas/dia
-  const driveHours = (legs.loaded?.hours ?? 0) + (legs.deadhead?.hours ?? 0);
+  const driveHours = (legs.loaded?.hours ?? 0) + (legs.deadhead?.hours ?? 0) + (returnEmpty ? (legs.returnEmpty?.hours ?? 0) : 0);
   const daysFromRoute = !!legs.loaded && !loadedField.manual;
   const autoDays = daysFromRoute ? estimateDaysFromHours(driveHours) : estimateDays(loadedMiles + deadheadMiles, company.avgMilesPerDay);
   const estimatedDays = daysOverride !== null ? n(daysOverride) || autoDays : autoDays;
@@ -235,9 +268,15 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
           originCoords: { lat: pickup!.lat, lon: pickup!.lon },
           destinationLabel: delivery!.label,
           destinationCoords: { lat: delivery!.lat, lon: delivery!.lon },
-          stops: selectedStops.map((st) => ({ label: st.label, city: st.city, state: st.state, lat: st.lat, lon: st.lon })),
+          stops: selectedStops.map((st) => ({
+            label: st.label,
+            city: st.city,
+            state: st.state,
+            lat: st.lat,
+            lon: st.lon,
+          })),
           estimatedDriveHours: legs.loaded?.hours ?? null,
-          deadheadDriveHours: legs.deadhead?.hours ?? null,
+          deadheadDriveHours: legs.deadhead || (returnEmpty && legs.returnEmpty) ? (legs.deadhead?.hours ?? 0) + (returnEmpty ? (legs.returnEmpty?.hours ?? 0) : 0) : null,
           routingProvider: legs.loaded?.provider ?? null,
           loadNumber: lane.loadNumber || null,
           brokerName: customerId === NONE ? lane.brokerName || null : null,
@@ -273,13 +312,31 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
   };
 
   const verdict = VERDICT[result.viability];
-  const breakdown = result.breakdown.map((b) => ({ label: t(`costs.${b.key}`), amount: b.amount }));
+  const breakdown = result.breakdown.map((b) => ({
+    label: t(`costs.${b.key}`),
+    amount: b.amount,
+  }));
 
   const metrics = [
-    { label: t("grossRpm"), hint: t("grossRpmHint"), value: `${formatRate(result.grossRpm)}${tc("perMile")}` },
-    { label: t("realRpm"), hint: t("realRpmHint"), value: `${formatRate(result.realRpm)}${tc("perMile")}` },
-    { label: t("cpm"), hint: t("cpmHint"), value: `${formatRate(result.cpm)}${tc("perMile")}` },
-    { label: t("profitPerMile"), value: `${formatRate(result.profitPerMile)}${tc("perMile")}` },
+    {
+      label: t("grossRpm"),
+      hint: t("grossRpmHint"),
+      value: `${formatRate(result.grossRpm)}${tc("perMile")}`,
+    },
+    {
+      label: t("realRpm"),
+      hint: t("realRpmHint"),
+      value: `${formatRate(result.realRpm)}${tc("perMile")}`,
+    },
+    {
+      label: t("cpm"),
+      hint: t("cpmHint"),
+      value: `${formatRate(result.cpm)}${tc("perMile")}`,
+    },
+    {
+      label: t("profitPerMile"),
+      value: `${formatRate(result.profitPerMile)}${tc("perMile")}`,
+    },
     { label: t("totalCost"), value: formatUsd(result.totalCost) },
     { label: t("breakEven"), value: formatUsd(result.breakEvenRate) },
     { label: t("totalMiles"), value: formatMiles(result.totalMiles) },
@@ -383,7 +440,7 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
                 </Select>
               </Field>
             )}
-            <Field name="currentLocation" label={`${tg("current")} (${tc("optional")})`} hint={tg("currentHint")}>
+            <Field name="currentLocation" label={tg("current")} hint={tg("currentHint")}>
               <LocationAutocomplete id="currentLocation" value={current} onChange={setCurrent} markerClassName="text-slate-500" />
             </Field>
             <Field name="pickupLocation" label={tg("pickup")}>
@@ -425,40 +482,43 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
                 </div>
               )}
             </div>
-            <Field name="pickupDate" label={t("pickupDate")}>
-              <Input id="pickupDate" type="date" value={lane.pickupDate} onChange={(e) => setLane({ ...lane, pickupDate: e.target.value })} />
-            </Field>
-            <Field name="loadNumber" label={t("loadNumber")}>
-              <Input id="loadNumber" value={lane.loadNumber} onChange={(e) => setLane({ ...lane, loadNumber: e.target.value })} />
-            </Field>
-            <Field name="customer" label={t("customer")}>
-              <Select
-                value={customerId}
-                onValueChange={(v) => {
-                  setCustomerId(v);
-                  if (laneId !== NONE && lanes.find((l) => l.id === laneId)?.customerId !== v) setLaneId(NONE);
-                  const f = customers.find((c) => c.id === v)?.factoringPct;
-                  if (f) setFees((x) => ({ ...x, factoring: String(f) }));
-                }}
-              >
-                <SelectTrigger id="customer" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>{t("noCustomer")}</SelectItem>
-                  {customers.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            {customerId === NONE && (
-              <Field name="brokerName" label={t("broker")}>
-                <Input id="brokerName" value={lane.brokerName} onChange={(e) => setLane({ ...lane, brokerName: e.target.value })} placeholder="TQL, C.H. Robinson…" />
+            {/* Linha de dados da carga: 4 colunas quando aparece o campo de broker avulso */}
+            <div className={cn("grid gap-4 sm:col-span-3", customerId === NONE ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
+              <Field name="pickupDate" label={t("pickupDate")}>
+                <Input id="pickupDate" type="date" value={lane.pickupDate} onChange={(e) => setLane({ ...lane, pickupDate: e.target.value })} />
               </Field>
-            )}
+              <Field name="loadNumber" label={t("loadNumber")}>
+                <Input id="loadNumber" value={lane.loadNumber} onChange={(e) => setLane({ ...lane, loadNumber: e.target.value })} />
+              </Field>
+              <Field name="customer" label={t("customer")}>
+                <Select
+                  value={customerId}
+                  onValueChange={(v) => {
+                    setCustomerId(v);
+                    if (laneId !== NONE && lanes.find((l) => l.id === laneId)?.customerId !== v) setLaneId(NONE);
+                    const f = customers.find((c) => c.id === v)?.factoringPct;
+                    if (f) setFees((x) => ({ ...x, factoring: String(f) }));
+                  }}
+                >
+                  <SelectTrigger id="customer" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>{t("noCustomer")}</SelectItem>
+                    {customers.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              {customerId === NONE && (
+                <Field name="brokerName" label={t("broker")}>
+                  <Input id="brokerName" value={lane.brokerName} onChange={(e) => setLane({ ...lane, brokerName: e.target.value })} placeholder="TQL, C.H. Robinson…" />
+                </Field>
+              )}
+            </div>
           </CardContent>
         </Card>
 
@@ -503,36 +563,87 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
               onChange={(value) => setDeadheadOv({ value, legKey: deadheadField.key })}
               onReset={() => setDeadheadOv(null)}
             />
+            <div className="grid content-start gap-1.5">
+              <div className="flex h-5 items-center gap-2">
+                <Switch id="returnEmpty" checked={returnEmpty} onCheckedChange={setReturnEmpty} disabled={!pickup || !delivery} />
+                <Label htmlFor="returnEmpty">{t("returnEmpty")}</Label>
+              </div>
+              <div className="flex h-9 items-center rounded-lg border border-dashed px-3 text-sm tabular-nums">
+                {!returnEmpty ? (
+                  <span className="text-muted-foreground">{t("returnEmptyOff")}</span>
+                ) : legs.returnEmpty ? (
+                  <span>
+                    + {formatMiles(legs.returnEmpty.miles)} ·{" "}
+                    {formatDriveTime(legs.returnEmpty.hours, { h: tg("hoursShort"), min: tg("minutesShort") })}
+                  </span>
+                ) : (
+                  <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t("returnEmptyHint", { to: (current ?? pickup)?.city ?? "—" })}
+              </p>
+            </div>
             <Field name="gross" label={t("grossRate")}>
               <NumberInput id="gross" prefix="$" value={miles.gross} onChange={(e) => setMiles({ ...miles, gross: e.target.value })} placeholder="1450" />
             </Field>
-            <Field
-              name="diesel"
-              label={t("dieselPrice")}
-              hint={diesel ? t("dieselHint", { price: formatRate(diesel.price), date: formatDate(diesel.date, locale) }) : t("dieselNone")}
-            >
-              <NumberInput id="diesel" prefix="$" suffix={tc("perGallon")} value={miles.diesel} onChange={(e) => setMiles({ ...miles, diesel: e.target.value })} />
-            </Field>
+            <div className="grid gap-1.5 sm:col-span-2 xl:col-span-3">
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end">
+                <Field name="dieselRegion" label={t("dieselRegion")}>
+                  <Select value={dieselRegion} onValueChange={(v) => pickDieselRegion(v)} disabled={dieselList.length === 0}>
+                    <SelectTrigger id="dieselRegion" className="w-full">
+                      <SelectValue placeholder={t("dieselNone")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {dieselList.map((d) => (
+                        <SelectItem key={d.region} value={d.region}>
+                          {d.region} · ${d.price.toFixed(3)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field name="diesel" label={t("dieselPrice")}>
+                  <NumberInput id="diesel" prefix="$" suffix={tc("perGallon")} value={miles.diesel} onChange={(e) => setMiles({ ...miles, diesel: e.target.value })} />
+                </Field>
+                <DieselSyncButton
+                  variant="outline"
+                  size="default"
+                  onSynced={(list) => {
+                    setDieselList(list);
+                    pickDieselRegion(list.some((d) => d.region === dieselRegion) ? dieselRegion : (list[0]?.region ?? ""), list);
+                  }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {dieselRef
+                  ? t("dieselHint", { price: formatRate(dieselRef.price), date: formatDate(dieselRef.date, locale) }) +
+                    (dieselRef.source ? ` · ${dieselRef.source}` : "") +
+                    (dieselRef && n(miles.diesel) !== dieselRef.price ? ` · ${t("dieselEdited")}` : "")
+                  : t("dieselNone")}
+              </p>
+            </div>
             <Field
               name="days"
               label={t("estimatedDays")}
               hint={
                 daysFromRoute
-                  ? tg("daysFromDriveTime", { time: formatDriveTime(driveHours, { h: tg("hoursShort"), min: tg("minutesShort") }) })
-                  : t("estimatedDaysHint", { milesPerDay: company.avgMilesPerDay })
+                  ? tg("daysFromDriveTime", {
+                      time: formatDriveTime(driveHours, {
+                        h: tg("hoursShort"),
+                        min: tg("minutesShort"),
+                      }),
+                    })
+                  : t("estimatedDaysHint", {
+                      milesPerDay: company.avgMilesPerDay,
+                    })
               }
             >
               <NumberInput id="days" step="0.5" value={daysOverride ?? String(autoDays)} onChange={(e) => setDaysOverride(e.target.value)} />
             </Field>
             {isReefer && (
               <Field name="reeferHours" label={t("reeferHours")}>
-                <NumberInput
-                  id="reeferHours"
-                  step="1"
-                  suffix="hr"
-                  value={reeferOverride ?? String(autoReefer)}
-                  onChange={(e) => setReeferOverride(e.target.value)}
-                />
+                <NumberInput id="reeferHours" step="1" suffix="hr" value={reeferOverride ?? String(autoReefer)} onChange={(e) => setReeferOverride(e.target.value)} />
               </Field>
             )}
           </CardContent>
@@ -546,24 +657,13 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
           <CardContent className="grid gap-3">
             {LOAD_COSTS.map((k) => (
               <div key={k} className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 sm:grid-cols-[auto_1fr_180px]">
-                <Switch
-                  id={`toggle-${k}`}
-                  checked={enabled[k]}
-                  onCheckedChange={(v) => setEnabled({ ...enabled, [k]: v })}
-                  aria-label={t(k)}
-                />
+                <Switch id={`toggle-${k}`} checked={enabled[k]} onCheckedChange={(v) => setEnabled({ ...enabled, [k]: v })} aria-label={t(k)} />
                 <Label htmlFor={`toggle-${k}`} className="font-normal">
                   {t(k)}
                 </Label>
                 {enabled[k] && (
                   <div className="col-span-2 sm:col-span-1">
-                    <NumberInput
-                      aria-label={t(k)}
-                      prefix="$"
-                      autoFocus
-                      value={costs[k]}
-                      onChange={(e) => setCosts({ ...costs, [k]: e.target.value })}
-                    />
+                    <NumberInput aria-label={t(k)} prefix="$" autoFocus value={costs[k]} onChange={(e) => setCosts({ ...costs, [k]: e.target.value })} />
                   </div>
                 )}
               </div>
@@ -586,11 +686,7 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
         <Card className={cn("border-2 transition-colors", ready ? verdict.className : "border-dashed")}>
           <CardContent className="grid gap-4">
             <div className="flex items-center gap-3">
-              {ready ? (
-                <verdict.icon className={cn("size-9 shrink-0", verdict.iconClass)} aria-hidden />
-              ) : (
-                <Info className="size-9 shrink-0 text-muted-foreground" aria-hidden />
-              )}
+              {ready ? <verdict.icon className={cn("size-9 shrink-0", verdict.iconClass)} aria-hidden /> : <Info className="size-9 shrink-0 text-muted-foreground" aria-hidden />}
               <div>
                 <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("results")}</p>
                 <p className="text-lg font-semibold">{ready ? tv(result.viability) : "—"}</p>
@@ -599,15 +695,11 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <p className="text-xs text-muted-foreground">{t("netProfit")}</p>
-                <p className={cn("text-2xl font-semibold tabular-nums", result.netProfit < 0 && "text-status-critical")}>
-                  {formatUsd(result.netProfit)}
-                </p>
+                <p className={cn("text-2xl font-semibold tabular-nums", result.netProfit < 0 && "text-status-critical")}>{formatUsd(result.netProfit)}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">{t("margin")}</p>
-                <p className={cn("text-2xl font-semibold tabular-nums", result.marginPct < 0 && "text-status-critical")}>
-                  {formatPct(result.marginPct)}
-                </p>
+                <p className={cn("text-2xl font-semibold tabular-nums", result.marginPct < 0 && "text-status-critical")}>{formatPct(result.marginPct)}</p>
               </div>
             </div>
           </CardContent>
@@ -684,7 +776,13 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, diesel, canS
               destCity: delivery.city,
               destState: delivery.state,
               destinationCoords: { lat: delivery.lat, lon: delivery.lon },
-              stops: selectedStops.map((st) => ({ label: st.label, city: st.city, state: st.state, lat: st.lat, lon: st.lon })),
+              stops: selectedStops.map((st) => ({
+                label: st.label,
+                city: st.city,
+                state: st.state,
+                lat: st.lat,
+                lon: st.lon,
+              })),
               loadedMiles,
               deadheadMiles,
               estimatedDriveHours: legs.loaded?.hours ?? null,

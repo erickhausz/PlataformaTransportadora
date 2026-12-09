@@ -97,9 +97,9 @@ export default async function IncomeStatementPage({ searchParams }: PageProps<"/
 
   // Composição de cada $1 de receita (cores fixas: custos diretos, operacionais, lucro)
   const composition = [
-    { key: "direct", label: t("directCosts"), value: s.totalDirect, color: "var(--series-2)" },
-    { key: "operating", label: t("operatingExpenses"), value: s.totalOperating, color: "var(--series-7)" },
-    { key: "profit", label: t("netOperatingIncome"), value: Math.max(0, s.netOperatingIncome), color: "var(--series-3)" },
+    { key: "direct", label: t("dollarDirect"), value: s.totalDirect, color: "var(--series-2)" },
+    { key: "operating", label: t("dollarOperating"), value: s.totalOperating, color: "var(--series-7)" },
+    { key: "profit", label: t("dollarProfit"), value: Math.max(0, s.netOperatingIncome), color: "var(--series-3)" },
   ];
 
   return (
@@ -182,15 +182,15 @@ export default async function IncomeStatementPage({ searchParams }: PageProps<"/
                   c.value > 0 ? <div key={c.key} style={{ width: `${pct(c.value)}%`, background: c.color }} className="h-full first:rounded-l-full last:rounded-r-full" /> : null,
                 )}
               </div>
-              <ul className="grid gap-3 text-sm sm:grid-cols-3">
+              <ul className="grid gap-2 text-sm sm:grid-cols-3">
                 {composition.map((c) => (
-                  <li key={c.key} className="flex items-start justify-between gap-3 sm:flex-col sm:justify-start sm:gap-0.5">
-                    <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
-                      <span className="size-2.5 shrink-0 rounded-sm" style={{ background: c.color }} />
-                      <span className="truncate">{c.label}</span>
-                    </span>
-                    <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums sm:pl-4.5 sm:text-lg">
-                      {t("centsPerDollar", { cents: Math.round(pct(c.key === "profit" ? s.netOperatingIncome : c.value)) })}
+                  <li key={c.key} className="grid min-w-0 gap-1 rounded-lg border-l-4 bg-muted/40 px-3 py-2" style={{ borderLeftColor: c.color }}>
+                    <span className="truncate text-xs text-muted-foreground">{c.label}</span>
+                    <span className="flex items-baseline gap-2 tabular-nums">
+                      <span className="text-lg font-semibold">
+                        {t("centsPerDollar", { cents: Math.round(pct(c.key === "profit" ? s.netOperatingIncome : c.value)) })}
+                      </span>
+                      <span className="text-xs text-muted-foreground">{formatUsd(c.key === "profit" ? s.netOperatingIncome : c.value)}</span>
                     </span>
                   </li>
                 ))}

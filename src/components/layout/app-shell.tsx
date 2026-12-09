@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { BrandLogo } from "./brand-logo";
 import { useTranslations } from "next-intl";
-import { LogOut, Menu, Truck } from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
 import type { UserRole } from "@/generated/prisma/enums";
 import { logoutAction } from "@/server/actions/auth";
 import { Button } from "@/components/ui/button";
@@ -31,13 +32,8 @@ interface ShellUser {
 function Brand({ companyName }: { companyName: string }) {
   return (
     <Link href="/" className="flex items-center gap-2.5">
-      <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <Truck className="size-4.5" />
-      </span>
-      <span className="grid leading-tight">
-        <span className="text-sm font-semibold">FleetProfit US</span>
-        <span className="max-w-40 truncate text-xs text-muted-foreground">{companyName}</span>
-      </span>
+      <BrandLogo className="h-10" priority />
+      <span className="sr-only">{companyName}</span>
     </Link>
   );
 }

@@ -52,7 +52,7 @@ async function viaOrs(a: GeoPoint, b: GeoPoint, apiKey: string): Promise<RouteLe
 async function viaOsrm(a: GeoPoint, b: GeoPoint): Promise<RouteLeg> {
   const url = `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson`;
   const res = await fetch(url, {
-    headers: { "User-Agent": "FleetProfitUS/1.0 (route analyzer)" },
+    headers: { "User-Agent": "CSLDeliveries/1.0 (route analyzer)" },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`OSRM ${res.status}`);

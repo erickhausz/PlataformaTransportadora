@@ -128,7 +128,7 @@ async function main() {
 
   const company = await db.company.create({
     data: {
-      name: "Lone Star Freight Lines LLC",
+      name: "CSL Deliveries LLC",
       usdotNumber: "3845120",
       mcNumber: "1392277",
       fixedCostAllocation: "PER_DAY",
@@ -236,7 +236,7 @@ async function main() {
     dieselByWeek.push({ date: dateOnly(d), price: Math.round(price * 1000) / 1000 });
   }
   await db.dieselPrice.createMany({
-    data: dieselByWeek.map((w) => ({ companyId: company.id, effectiveDate: w.date, pricePerGallon: w.price, region: "US Average", source: "EIA" })),
+    data: dieselByWeek.map((w) => ({ companyId: company.id, effectiveDate: w.date, pricePerGallon: w.price, region: "US Average", source: "EIA (demo)" })),
   });
   const dieselOn = (d: Date) => [...dieselByWeek].reverse().find((w) => w.date <= d)?.price ?? 3.7;
 

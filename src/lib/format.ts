@@ -1,5 +1,5 @@
 /**
- * Formatação numérica do FleetProfit US.
+ * Formatação numérica da plataforma CSL Deliveries.
  *
  * Valores monetários e medidas usam SEMPRE o padrão americano (USD, milhas, galões),
  * independente do idioma da interface: a operação, os brokers e a contabilidade são nos EUA.

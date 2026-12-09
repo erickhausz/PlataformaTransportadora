@@ -326,6 +326,8 @@ model DieselPrice {
   region         String? // ex.: "US Average", "California", "PADD 3"
   source         String? // ex.: "EIA", "Pilot receipt"
   createdAt      DateTime @default(now())
+  /// Última vez que o preço foi confirmado na fonte (a sincronização com a EIA usa como cache)
+  updatedAt      DateTime @default(now()) @updatedAt
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 

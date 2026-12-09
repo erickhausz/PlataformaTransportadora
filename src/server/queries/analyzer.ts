@@ -22,10 +22,3 @@ export async function getCompanyParams(companyId: string) {
   return params;
 }
 
-export async function getLatestDiesel(companyId: string) {
-  const row = await db.dieselPrice.findFirst({
-    where: { companyId },
-    orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }],
-  });
-  return row ? { price: num(row.pricePerGallon), date: row.effectiveDate.toISOString().slice(0, 10), region: row.region } : null;
-}

@@ -11,9 +11,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Field, FormSection, NumberInput } from "@/components/forms/field";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useFormAction } from "@/components/forms/use-form-action";
+import { DieselSyncButton } from "@/components/shared/diesel-sync-button";
 
-export function DieselPrices({ prices }: { prices: { id: string; date: string; price: number; region: string | null; source: string | null }[] }) {
+export function DieselPrices({ prices, lastSync }: { lastSync: string | null; prices: { id: string; date: string; price: number; region: string | null; source: string | null }[] }) {
   const t = useTranslations("settings");
+  const td = useTranslations("diesel");
   const tc = useTranslations("common");
   const locale = useLocale();
   const formRef = useRef<HTMLFormElement>(null);
@@ -21,6 +23,14 @@ export function DieselPrices({ prices }: { prices: { id: string; date: string; p
 
   return (
     <FormSection title={t("diesel")} description={t("dieselHint")}>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-2.5">
+        <p className="text-sm text-muted-foreground">
+          {lastSync
+            ? td("lastSync", { when: new Date(lastSync).toLocaleString(locale === "pt" ? "pt-BR" : "en-US", { dateStyle: "medium", timeStyle: "short" }) })
+            : td("neverSynced")}
+        </p>
+        <DieselSyncButton />
+      </div>
       <form ref={formRef} action={formAction} className="grid items-end gap-3 sm:grid-cols-[150px_130px_1fr_1fr_auto]">
         <Field name="effectiveDate" label={t("dieselDate")} error={fieldError("effectiveDate")}>
           <Input id="effectiveDate" name="effectiveDate" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required />

@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "FleetProfit US",
-    "tagline": "Route profitability & fleet finance for US carriers"
+    "name": "CSL Deliveries",
+    "tagline": "Elevating logistics — route profitability and fleet finance"
   },
   "common": {
     "save": "Save",
@@ -73,7 +73,7 @@
     "password": "Password",
     "invalid": "Invalid email or password.",
     "registerTitle": "Create your company",
-    "registerSubtitle": "Set up FleetProfit US for your carrier.",
+    "registerSubtitle": "Set up CSL Deliveries for your carrier.",
     "companyName": "Company name",
     "yourName": "Your name",
     "createAccount": "Create account",
@@ -269,7 +269,7 @@
     "truck": "Truck",
     "trailer": "Trailer",
     "driver": "Driver",
-    "noTrailer": "No trailer (bobtail / customer trailer)",
+    "noTrailer": "No trailer",
     "noDriver": "No driver pay",
     "selectTruck": "Select a truck",
     "lane": "Lane",
@@ -347,7 +347,12 @@
     "noFixedLane": "— New route —",
     "schedule": "Schedule",
     "saveAsLane": "Save as recurring lane",
-    "plannedSaved": "Load scheduled in the weekly planner"
+    "plannedSaved": "Load scheduled in the weekly planner",
+    "returnEmpty": "Empty return",
+    "returnEmptyOff": "One-way only",
+    "returnEmptyHint": "Empty trip from delivery back to {to}. Added to empty miles, fuel and days.",
+    "dieselRegion": "Diesel region (EIA)",
+    "dieselEdited": "edited"
   },
   "routes": {
     "title": "Loads",
@@ -366,7 +371,8 @@
     "newLoad": "New load",
     "statusUpdated": "Status updated",
     "statusHint": "Delivered recognizes the revenue and confirms the projected entries; Paid records the payment date; Cancelled voids them.",
-    "entries": "Finance entries for this load"
+    "entries": "Finance entries for this load",
+    "notEditable": "This load has already left (in transit or later) and can't be rearranged; change its status instead."
   },
   "filters": {
     "period": "Period",
@@ -513,7 +519,10 @@
     "comparedTo": "Compared to {period}",
     "previous": "Previous",
     "change": "Change",
-    "previousShort": "prev. {value}"
+    "previousShort": "prev. {value}",
+    "dollarDirect": "Direct load costs",
+    "dollarOperating": "Fixed / operating expenses",
+    "dollarProfit": "Operating profit"
   },
   "settings": {
     "title": "Settings",
@@ -569,10 +578,10 @@
     "minutesShort": "min",
     "deadhead": "Deadhead",
     "loaded": "Loaded",
-    "current": "Current truck location",
+    "current": "Current location",
     "pickup": "Pickup location",
     "delivery": "Delivery location",
-    "currentHint": "Where the truck is empty now. Used for deadhead miles.",
+    "currentHint": "Optional. Where the truck is empty now; used for deadhead miles.",
     "laneHint": "Search a city, address or ZIP. Miles and drive time are calculated automatically.",
     "daysFromDriveTime": "From {time} of driving at 11 h/day (HOS). Used for daily pay and fixed-cost allocation.",
     "calculatedAuto": "Calculated automatically",
@@ -867,6 +876,18 @@
     "byTruck": "By truck",
     "busyDays": "Busy days",
     "alreadyPlanned": "This lane is already scheduled on that day",
-    "needTruck": "This lane has no default truck"
+    "needTruck": "This lane has no default truck",
+    "moved": "Load moved",
+    "day": "Day",
+    "open": "Open",
+    "removeBookedConfirm": "Remove this booked load? Its projected finance entries are removed too."
+  },
+  "diesel": {
+    "syncButton": "Refresh diesel price (EIA)",
+    "synced": "Diesel updated from EIA: {price}/gal (US average)",
+    "missingKey": "Set the EIA_API_KEY variable to fetch prices from EIA.",
+    "unavailable": "Couldn't reach EIA right now. Try again shortly.",
+    "lastSync": "Last EIA sync: {when}. Pages check EIA on their own at most every 6 hours.",
+    "neverSynced": "Not synced with EIA yet."
   }
 }

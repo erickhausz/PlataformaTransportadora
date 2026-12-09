@@ -5,13 +5,16 @@ import { num } from "@/lib/format";
 import { PageHeader } from "@/components/shared/page-header";
 import { CompanyForm } from "@/components/settings/company-form";
 import { DieselPrices } from "@/components/settings/diesel-prices";
+import { getLastEiaSync, syncDieselFromEia } from "@/server/eia-diesel";
 import { RecurringExpenses } from "@/components/settings/recurring-expenses";
 
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const user = await requirePermission("settings:write");
-  const [t, company, diesel, recurring, trucks] = await Promise.all([
+  // Mesmo cache da calculadora: só vai à EIA se a última sincronização passou de 6 h
+  await syncDieselFromEia(user.companyId).catch(() => null);
+  const [t, company, diesel, recurring, trucks, lastSync] = await Promise.all([
     getTranslations("settings"),
     db.company.findUniqueOrThrow({ where: { id: user.companyId } }),
     db.dieselPrice.findMany({ where: { companyId: user.companyId }, orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }], take: 20 }),
@@ -21,6 +24,7 @@ export default async function SettingsPage() {
       orderBy: [{ active: "desc" }, { truckId: "asc" }, { category: "asc" }],
     }),
     db.truck.findMany({ where: { companyId: user.companyId }, select: { id: true, unitNumber: true }, orderBy: { unitNumber: "asc" } }),
+    getLastEiaSync(user.companyId),
   ]);
 
   return (
@@ -43,6 +47,7 @@ export default async function SettingsPage() {
           }}
         />
         <DieselPrices
+          lastSync={lastSync}
           prices={diesel.map((d) => ({
             id: d.id,
             date: d.effectiveDate.toISOString().slice(0, 10),

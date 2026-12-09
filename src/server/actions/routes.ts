@@ -455,9 +455,13 @@ export async function generateWeek(weekStart: string): Promise<ActionResult<{ cr
 }
 
 /**
- * Troca caminhão, motorista ou trailer de uma carga ainda não confirmada e recalcula a
- * análise (o MPG, o rateio e o pagamento mudam com o equipamento e o motorista).
+ * Troca caminhão, motorista, trailer ou dia de uma carga que ainda não saiu (programada,
+ * rascunho ou fechada) e recalcula a análise (MPG, rateio e pagamento mudam com o
+ * equipamento e o motorista). Em carga fechada, os lançamentos previstos são refeitos.
  */
+/** Cargas que ainda podem ser remanejadas: depois que o caminhão sai, só pelo status. */
+const EDITABLE_STATUSES = new Set(["PLANNED", "DRAFT", "BOOKED"]);
+
 export async function reassignRoute(
   id: string,
   change: { truckId?: string; driverId?: string | null; trailerId?: string | null; pickupDate?: string },
@@ -465,7 +469,8 @@ export async function reassignRoute(
   return runAction(async () => {
     const user = await assertPermission("routes:write");
     const r = await db.route.findFirst({ where: { id, companyId: user.companyId } });
-    if (!r || (r.status !== "PLANNED" && r.status !== "DRAFT")) return { ok: false, error: "validation.invalid" };
+    if (!r || !EDITABLE_STATUSES.has(r.status)) return { ok: false, error: "routes.notEditable" };
+    if (change.pickupDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(change.pickupDate)) return { ok: false, error: "validation.invalid" };
 
     const toNum = (v: unknown) => num(v as never);
     const input: RouteInput = {
@@ -511,9 +516,17 @@ export async function reassignRoute(
     if (!parsed.success) return { ok: false, error: "validation.invalid" };
     const built = await buildRouteData(user.companyId, parsed.data);
     if (!built) return { ok: false, error: "validation.invalid" };
-    await db.route.update({ where: { id }, data: built });
+    await db.$transaction(async (tx) => {
+      await tx.route.update({ where: { id }, data: built });
+      // Carga fechada: os previstos refletem caminhão, data e custos antigos; refaz só os não realizados
+      if (r.status === "BOOKED") {
+        await tx.transaction.deleteMany({ where: { routeId: id, status: "PROJECTED" } });
+        if (!(await tx.transaction.count({ where: { routeId: id } }))) await createProjectedEntries(tx, id, user.id);
+      }
+    });
     revalidatePath("/planner");
     revalidatePath("/routes");
+    revalidatePath("/finance", "layout");
     return { ok: true };
   });
 }

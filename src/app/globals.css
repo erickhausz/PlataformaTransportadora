@@ -131,15 +131,16 @@
     @apply font-sans;
   }
 }
-/* ─── FleetProfit US ─────────────────────────────────────────────
-   Primária azul (identidade) e paleta de gráficos validada para daltonismo
+/* ─── CSL Deliveries ────────────────────────────────────────────
+   Primária azul-marinho e dourado da marca (identidade) e paleta de gráficos validada para daltonismo
    (ordem fixa dos slots: azul, laranja, água…). Cores de status são reservadas
    ao semáforo de viabilidade e sempre acompanham ícone + texto. */
 :root {
-  --primary: oklch(0.488 0.17 258);
+  --primary: #16254b;
   --primary-foreground: oklch(0.985 0 0);
-  --ring: oklch(0.6 0.15 258);
-  --sidebar-primary: oklch(0.488 0.17 258);
+  --ring: #b57e34;
+  --brand-gold: #b57e34;
+  --sidebar-primary: #16254b;
   --sidebar-primary-foreground: oklch(0.985 0 0);
 
   --series-1: #2a78d6;
@@ -160,9 +161,12 @@
 }
 
 .dark {
-  --primary: oklch(0.62 0.17 258);
-  --primary-foreground: oklch(0.145 0 0);
-  --ring: oklch(0.62 0.17 258);
+  /* No escuro o azul-marinho some no fundo: o dourado da marca assume a primária */
+  --primary: #d4a24c;
+  --primary-foreground: #16254b;
+  --ring: #d4a24c;
+  --sidebar-primary: #d4a24c;
+  --sidebar-primary-foreground: #16254b;
 
   --series-1: #3987e5;
   --series-2: #d95926;

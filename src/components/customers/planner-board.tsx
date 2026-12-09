@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowRight, Calculator, CheckCheck, CheckCircle2, ChevronLeft, ChevronRight, Plus, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Calculator, CheckCheck, CheckCircle2, ChevronLeft, ExternalLink, ChevronRight, Plus, Sparkles, Trash2 } from "lucide-react";
 import { formatMiles, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { confirmPlanned, deleteRoute, generateWeek, planLaneOn, reassignRoute } from "@/server/actions/routes";
@@ -20,7 +20,8 @@ type Opt = { id: string; label: string };
 type TruckSummary = { truckId: string; unit: string; loads: number; days: number; miles: number; gross: number; profit: number };
 const NONE = "none";
 const DAY = 86_400_000;
-const EDITABLE = new Set(["PLANNED", "DRAFT"]);
+// Até o caminhão sair, a carga pode ser remanejada (caminhão, motorista, dia) ou removida
+const EDITABLE = new Set(["PLANNED", "DRAFT", "BOOKED"]);
 
 const VIAB: Record<string, string> = {
   GREEN: "border-l-status-good",
@@ -97,11 +98,13 @@ export function PlannerBoard({
     const editable = canWrite && EDITABLE.has(l.status);
     return (
       <div key={l.id} className={cn("grid min-w-0 gap-1.5 overflow-hidden rounded-lg border border-l-4 bg-card p-2.5 text-xs shadow-xs", VIAB[l.viability])}>
-        <div className="flex items-start justify-between gap-1">
-          <p className="min-w-0 truncate font-semibold text-sm" title={l.customerName ?? ""}>
+        <div className="grid gap-1">
+          <Link href={`/routes/${l.id}`} className="min-w-0 truncate text-sm font-semibold hover:underline" title={l.customerName ?? ""}>
             {l.customerName ?? t("noCustomer")}
-          </p>
-          <RouteStatusBadge status={l.status} />
+          </Link>
+          <span>
+            <RouteStatusBadge status={l.status} />
+          </span>
         </div>
         <p className="flex flex-wrap items-center gap-1 text-muted-foreground">
           {l.lane.split(" → ")[0]} <ArrowRight className="size-3" /> {l.lane.split(" → ")[1]}
@@ -143,6 +146,18 @@ export function PlannerBoard({
                 ))}
               </SelectContent>
             </Select>
+            <Select value={l.date} disabled={pending} onValueChange={(v) => run(() => reassignRoute(l.id, { pickupDate: v }), t("moved"))}>
+              <SelectTrigger size="sm" className="h-7 w-full text-xs capitalize" aria-label={t("day")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {days.map((d) => (
+                  <SelectItem key={d} value={d} className="capitalize">
+                    {fmtDay(d, { weekday: "short", day: "2-digit", month: "short" })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         ) : (
           <p className="text-muted-foreground">
@@ -157,23 +172,31 @@ export function PlannerBoard({
             <span className={cn("font-semibold", l.profit < 0 ? "text-status-critical" : "text-status-good")}>{formatUsd(l.profit)}</span>
           </span>
         </div>
-        {canWrite && l.status === "PLANNED" && (
-          <div className="flex gap-1">
+        <div className="flex gap-1">
+          {canWrite && l.status === "PLANNED" ? (
             <Button size="sm" className="h-7 flex-1 text-xs" disabled={pending} onClick={() => run(() => confirmPlanned([l.id]), t("confirmed", { count: 1 }))}>
               <CheckCircle2 /> {t("confirm")}
             </Button>
+          ) : (
+            <Button size="sm" variant="outline" className="h-7 flex-1 text-xs" asChild>
+              <Link href={`/routes/${l.id}`}>
+                <ExternalLink /> {t("open")}
+              </Link>
+            </Button>
+          )}
+          {editable && (
             <Button
               size="icon-sm"
               variant="ghost"
               className="size-7"
               disabled={pending}
               aria-label={tc("delete")}
-              onClick={() => confirm(t("removeConfirm")) && run(() => deleteRoute(l.id), tc("deleted"))}
+              onClick={() => confirm(l.status === "BOOKED" ? t("removeBookedConfirm") : t("removeConfirm")) && run(() => deleteRoute(l.id), tc("deleted"))}
             >
               <Trash2 />
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     );
   };

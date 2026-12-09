@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "FleetProfit US",
-    "tagline": "Viabilidade de rotas e finanças para transportadoras nos EUA"
+    "name": "CSL Deliveries",
+    "tagline": "Elevating logistics — viabilidade de rotas e finanças da frota"
   },
   "common": {
     "save": "Salvar",
@@ -73,7 +73,7 @@
     "password": "Senha",
     "invalid": "E-mail ou senha inválidos.",
     "registerTitle": "Cadastre sua empresa",
-    "registerSubtitle": "Configure o FleetProfit US para a sua transportadora.",
+    "registerSubtitle": "Configure a plataforma CSL Deliveries.",
     "companyName": "Nome da empresa",
     "yourName": "Seu nome",
     "createAccount": "Criar conta",
@@ -269,7 +269,7 @@
     "truck": "Caminhão",
     "trailer": "Trailer",
     "driver": "Motorista",
-    "noTrailer": "Sem trailer (bobtail / trailer do cliente)",
+    "noTrailer": "Sem trailer",
     "noDriver": "Sem pagamento de motorista",
     "selectTruck": "Selecione um caminhão",
     "lane": "Rota",
@@ -347,7 +347,12 @@
     "noFixedLane": "— Rota nova —",
     "schedule": "Programar",
     "saveAsLane": "Salvar como rota fixa",
-    "plannedSaved": "Carga programada na semana"
+    "plannedSaved": "Carga programada na semana",
+    "returnEmpty": "Volta vazio",
+    "returnEmptyOff": "Sem volta (só ida)",
+    "returnEmptyHint": "Retorno sem carga da entrega até {to}. Somado às milhas vazias, ao diesel e aos dias.",
+    "dieselRegion": "Região do diesel (EIA)",
+    "dieselEdited": "valor editado"
   },
   "routes": {
     "title": "Cargas",
@@ -366,7 +371,8 @@
     "newLoad": "Nova carga",
     "statusUpdated": "Status atualizado",
     "statusHint": "Entregue reconhece a receita e confirma os lançamentos previstos; Paga registra a data do recebimento; Cancelada os anula.",
-    "entries": "Lançamentos desta carga"
+    "entries": "Lançamentos desta carga",
+    "notEditable": "Esta carga já saiu (em trânsito ou depois) e não pode mais ser remanejada; mude pelo status."
   },
   "filters": {
     "period": "Período",
@@ -513,7 +519,10 @@
     "comparedTo": "Comparado a {period}",
     "previous": "Anterior",
     "change": "Var.",
-    "previousShort": "ant. {value}"
+    "previousShort": "ant. {value}",
+    "dollarDirect": "Custos diretos da carga",
+    "dollarOperating": "Despesas fixas / operacionais",
+    "dollarProfit": "Lucro operacional"
   },
   "settings": {
     "title": "Configurações",
@@ -569,10 +578,10 @@
     "minutesShort": "min",
     "deadhead": "Vazio (deadhead)",
     "loaded": "Carregado",
-    "current": "Posição atual do caminhão",
+    "current": "Posição atual",
     "pickup": "Local de coleta",
     "delivery": "Local de entrega",
-    "currentHint": "Onde o caminhão está vazio agora. Usado nas milhas de deadhead.",
+    "currentHint": "Opcional. Onde o caminhão está vazio agora; usado nas milhas de deadhead.",
     "laneHint": "Busque cidade, endereço ou CEP. Milhas e tempo de direção são calculados automaticamente.",
     "daysFromDriveTime": "A partir de {time} de direção a 11 h/dia (HOS). Usado na diária do motorista e no rateio dos fixos.",
     "calculatedAuto": "Calculado automaticamente",
@@ -867,6 +876,18 @@
     "byTruck": "Por caminhão",
     "busyDays": "Dias ocupados",
     "alreadyPlanned": "Esta rota já está programada nesse dia",
-    "needTruck": "Esta rota não tem caminhão padrão"
+    "needTruck": "Esta rota não tem caminhão padrão",
+    "moved": "Carga remanejada",
+    "day": "Dia",
+    "open": "Abrir",
+    "removeBookedConfirm": "Remover esta carga fechada? Os lançamentos previstos dela também saem do financeiro."
+  },
+  "diesel": {
+    "syncButton": "Atualizar Preço do Diesel (EIA)",
+    "synced": "Diesel atualizado pela EIA: {price}/gal (média EUA)",
+    "missingKey": "Configure a variável EIA_API_KEY para buscar o preço na EIA.",
+    "unavailable": "Não foi possível consultar a EIA agora. Tente de novo em instantes.",
+    "lastSync": "Última sincronização com a EIA: {when}. A tela consulta a EIA sozinha no máximo a cada 6 horas.",
+    "neverSynced": "Ainda não sincronizado com a EIA."
   }
 }
