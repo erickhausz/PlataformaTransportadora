@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { requirePermission } from "@/lib/session";
 import { db } from "@/lib/db";
@@ -12,8 +13,9 @@ export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const user = await requirePermission("settings:write");
-  // Mesmo cache da calculadora: só vai à EIA se a última sincronização passou de 6 h
-  await syncDieselFromEia(user.companyId).catch(() => null);
+  // Atualiza o diesel na EIA depois de responder (cache de 6 h): a tela abre com o último
+  // preço salvo e nunca espera a API do governo
+  after(() => syncDieselFromEia(user.companyId).catch(() => null));
   const [t, company, diesel, recurring, trucks, lastSync] = await Promise.all([
     getTranslations("settings"),
     db.company.findUniqueOrThrow({ where: { id: user.companyId } }),

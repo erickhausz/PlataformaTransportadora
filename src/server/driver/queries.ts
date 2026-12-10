@@ -43,7 +43,7 @@ export const getDriverContext = cache(async (driver: DriverSession) => {
           destination: route.destinationLabel ?? `${route.destCity}, ${route.destState.trim()}`,
           originCoords: route.originCoords as { lat: number; lon: number } | null,
           destinationCoords: route.destinationCoords as { lat: number; lon: number } | null,
-          stops: (Array.isArray(route.stops) ? route.stops : []) as { label: string }[],
+          stops: (Array.isArray(route.stops) ? route.stops : []) as { label: string; lat?: number; lon?: number }[],
           loadedMiles: num(route.loadedMiles),
           events: route.events.map((e) => ({ type: e.type, at: e.at.toISOString() })),
           documents: route.documents.map((d) => ({ id: d.id, kind: d.kind, name: d.name, mime: d.mime, createdAt: d.createdAt.toISOString() })),
@@ -53,6 +53,44 @@ export const getDriverContext = cache(async (driver: DriverSession) => {
 });
 
 export type DriverContext = Awaited<ReturnType<typeof getDriverContext>>;
+
+/**
+ * Cargas do dia do motorista, na ordem de execução: as já entregues hoje (feitas), a que
+ * está em andamento e as próximas fechadas (inclusive atrasadas de dias anteriores).
+ * A ativa é a mesma de getDriverContext: em trânsito primeiro, senão a próxima fechada.
+ */
+export async function listDayLoads(driver: DriverSession) {
+  const now = new Date();
+  const startOfDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const endOfDay = new Date(startOfDay.getTime() + 86_400_000);
+  const rows = await db.route.findMany({
+    where: {
+      companyId: driver.companyId,
+      driverId: driver.id,
+      OR: [
+        { status: "IN_TRANSIT" },
+        { status: "BOOKED", OR: [{ pickupDate: { lt: endOfDay } }, { pickupDate: null }] },
+        { status: { in: ["DELIVERED", "INVOICED", "PAID"] }, deliveryDate: { gte: startOfDay, lt: endOfDay } },
+      ],
+    },
+    include: { customer: { select: { name: true } } },
+    orderBy: [{ pickupDate: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
+    take: 12,
+  });
+  const rank = (s: string) => (s === "IN_TRANSIT" ? 1 : s === "BOOKED" ? 2 : 0);
+  return [...rows]
+    .sort((a, b) => rank(a.status) - rank(b.status))
+    .map((r) => ({
+      id: r.id,
+      status: r.status,
+      done: rank(r.status) === 0,
+      customer: r.customer?.name ?? r.brokerName,
+      loadNumber: r.loadNumber,
+      origin: r.originLabel ?? `${r.originCity}, ${r.originState.trim()}`,
+      destination: r.destinationLabel ?? `${r.destCity}, ${r.destState.trim()}`,
+    }));
+}
+export type DayLoad = Awaited<ReturnType<typeof listDayLoads>>[number];
 
 export async function listDriverExpenses(driver: DriverSession) {
   const rows = await db.driverExpense.findMany({ where: { driverId: driver.id }, orderBy: { createdAt: "desc" }, take: 30 });

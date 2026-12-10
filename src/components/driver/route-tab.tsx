@@ -4,11 +4,12 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { AlarmClock, ArrowDown, Camera, CheckCircle2, FileText, Loader2, MapPin, Navigation, Paperclip, PackageCheck, PackageOpen, TriangleAlert } from "lucide-react";
+import { AlarmClock, ArrowDown, Camera, CheckCircle2, ChevronRight, FileText, Loader2, MapPin, Paperclip, PackageCheck, PackageOpen, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DETENTION_FREE_MINUTES, dwellFor, formatDuration } from "@/lib/detention";
 import { recordRouteEvent } from "@/server/actions/driver";
-import type { DriverContext } from "@/server/driver/queries";
+import type { DayLoad, DriverContext } from "@/server/driver/queries";
+import { NavAppPicker, NavigateButton, NavigateIcon } from "./navigate";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,24 +28,80 @@ function useNow() {
   return now;
 }
 
-function mapsUrl(coords: { lat: number; lon: number } | null, label: string) {
-  return coords ? `https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lon}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(label)}`;
+/**
+ * Aba Carga: fila do dia (feitas, em andamento e próximas) e, abaixo, a carga ativa com o
+ * botão de navegação para o próximo destino. Ao dar "Saí da entrega", a próxima abre sozinha.
+ */
+export function ActiveRouteTab({ route, day }: { route: DriverContext["route"]; day: DayLoad[] }) {
+  const t = useTranslations("driverApp.route");
+  return (
+    <div className="grid gap-3">
+      {day.length > 1 && <DayQueue day={day} activeId={route?.id ?? null} />}
+      {route ? (
+        <RouteDetail route={route} />
+      ) : (
+        <Card className="mt-3">
+          <CardContent className="grid justify-items-center gap-2 py-10 text-center">
+            {day.some((d) => d.done) ? <CheckCircle2 className="size-10 text-status-good" /> : <PackageOpen className="size-10 text-muted-foreground" />}
+            <p className="font-medium">{day.some((d) => d.done) ? t("dayDone") : t("none")}</p>
+            <p className="max-w-xs text-sm text-muted-foreground">{t("noneHint")}</p>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
 }
 
-export function ActiveRouteTab({ route }: { route: DriverContext["route"] }) {
+/** Linha do tempo das cargas do dia. */
+function DayQueue({ day, activeId }: { day: DayLoad[]; activeId: string | null }) {
   const t = useTranslations("driverApp.route");
-  if (!route) {
-    return (
-      <Card className="mt-6">
-        <CardContent className="grid justify-items-center gap-2 py-10 text-center">
-          <PackageOpen className="size-10 text-muted-foreground" />
-          <p className="font-medium">{t("none")}</p>
-          <p className="max-w-xs text-sm text-muted-foreground">{t("noneHint")}</p>
-        </CardContent>
-      </Card>
-    );
-  }
-  return <RouteDetail route={route} />;
+  const doneCount = day.filter((d) => d.done).length;
+  return (
+    <section className="grid gap-1.5">
+      <h2 className="flex items-center justify-between px-1 text-sm font-semibold text-muted-foreground">
+        {t("today")}
+        <span className="text-xs font-normal">{t("progress", { done: doneCount, total: day.length })}</span>
+      </h2>
+      <ol className="grid gap-1.5">
+        {day.map((d, i) => {
+          const active = d.id === activeId;
+          return (
+            <li
+              key={d.id}
+              className={cn(
+                "flex items-center gap-3 rounded-xl border px-3 py-2 text-sm",
+                d.done && "border-status-good/30 bg-status-good/5 text-muted-foreground",
+                active && "border-primary bg-primary/10 font-medium",
+                !d.done && !active && "bg-card",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                  d.done ? "bg-status-good text-white" : active ? "bg-primary text-primary-foreground" : "bg-muted",
+                )}
+              >
+                {d.done ? <CheckCircle2 className="size-4" /> : i + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className={cn("block truncate", d.done && "line-through")}>{d.customer ?? t("load")}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {d.origin} → {d.destination}
+                </span>
+              </span>
+              {active ? (
+                <Badge>{t("now")}</Badge>
+              ) : !d.done ? (
+                <span className="flex items-center text-xs text-muted-foreground">
+                  {t("next")} <ChevronRight className="size-3.5" />
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
 }
 
 function RouteDetail({ route }: { route: Route }) {
@@ -73,6 +130,10 @@ function RouteDetail({ route }: { route: Route }) {
     });
 
   const stops = (["PICKUP", "DELIVERY"] as const).map((s) => ({ stop: s, dwell: dwellFor(route.events, s, new Date(now)) }));
+  const goingToPickup = !done.has("PICKUP_CHECK_OUT");
+  const nextTarget = goingToPickup
+    ? { label: route.origin, lat: route.originCoords?.lat, lon: route.originCoords?.lon }
+    : { label: route.destination, lat: route.destinationCoords?.lat, lon: route.destinationCoords?.lon };
 
   const eventButton = (type: (typeof EVENTS)[number]) => {
     const at = done.get(type);
@@ -126,25 +187,31 @@ function RouteDetail({ route }: { route: Route }) {
             <li className="flex items-center gap-2">
               <span className="size-2.5 shrink-0 rounded-full bg-blue-600" />
               <span className="flex-1">{route.origin}</span>
-              <a href={mapsUrl(route.originCoords, route.origin)} target="_blank" rel="noopener noreferrer" className="rounded-md p-1.5 text-primary" aria-label={t("navigate")}>
-                <Navigation className="size-4" />
-              </a>
+              <NavigateIcon target={{ label: route.origin, lat: route.originCoords?.lat, lon: route.originCoords?.lon }} label={t("navigate")} />
             </li>
             {route.stops.map((s, i) => (
               <li key={i} className="flex items-center gap-2 pl-0.5 text-muted-foreground">
-                <span className="size-2 shrink-0 rounded-full bg-violet-600" /> {s.label}
+                <span className="size-2 shrink-0 rounded-full bg-violet-600" />
+                <span className="flex-1">{s.label}</span>
+                <NavigateIcon target={{ label: s.label, lat: s.lat, lon: s.lon }} label={t("navigate")} />
               </li>
             ))}
             <li className="flex items-center gap-2">
               <span className="size-2.5 shrink-0 rounded-full bg-green-600" />
               <span className="flex-1">{route.destination}</span>
-              <a href={mapsUrl(route.destinationCoords, route.destination)} target="_blank" rel="noopener noreferrer" className="rounded-md p-1.5 text-primary" aria-label={t("navigate")}>
-                <Navigation className="size-4" />
-              </a>
+              <NavigateIcon target={{ label: route.destination, lat: route.destinationCoords?.lat, lon: route.destinationCoords?.lon }} label={t("navigate")} />
             </li>
           </ol>
         </CardContent>
       </Card>
+
+      {/* Destino atual: coleta até sair dela, depois a entrega (abre o app de rota do celular) */}
+      {!done.has("DELIVERY_CHECK_OUT") && (
+        <div className="grid gap-1">
+          <NavigateButton target={nextTarget} title={t(goingToPickup ? "goPickup" : "goDelivery")} />
+          <NavAppPicker />
+        </div>
+      )}
 
       {/* Esperas: cronômetro e aviso de detention depois de 2 h */}
       {stops

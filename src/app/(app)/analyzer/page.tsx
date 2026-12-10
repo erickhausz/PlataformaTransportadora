@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Truck } from "lucide-react";
@@ -17,8 +18,9 @@ export const metadata = { title: "Route Analyzer" };
 export default async function AnalyzerPage({ searchParams }: { searchParams: Promise<{ lane?: string; date?: string }> }) {
   const user = await requirePermission("routes:read");
   const sp = await searchParams;
-  // Cache inteligente: só consulta a EIA se a última sincronização tem mais de 6 h; falha da EIA não trava a tela
-  await syncDieselFromEia(user.companyId).catch(() => null);
+  // Atualiza o diesel na EIA depois de responder (cache de 6 h): a tela abre com o último
+  // preço salvo e nunca espera a API do governo
+  after(() => syncDieselFromEia(user.companyId).catch(() => null));
   const [t, trucks, trailers, drivers, company, diesel, customers, lanes] = await Promise.all([
     getTranslations("analyzer"),
     listTrucks(user.companyId, { activeOnly: true }),

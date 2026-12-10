@@ -1017,7 +1017,14 @@
         "PICKUP_CHECK_OUT": "Left pickup",
         "DELIVERY_CHECK_IN": "Arrived at delivery",
         "DELIVERY_CHECK_OUT": "Left delivery"
-      }
+      },
+      "today": "Today's loads",
+      "progress": "{done} of {total} done",
+      "now": "Now",
+      "next": "Next",
+      "dayDone": "All loads for today are done",
+      "goPickup": "Go to pickup",
+      "goDelivery": "Go to delivery"
     },
     "expenses": {
       "odometerRequired": "Type the odometer reading.",
@@ -1092,6 +1099,15 @@
       "expires": "Valid until {date}",
       "offline": "Offline",
       "close": "Close"
+    },
+    "nav": {
+      "openWith": "Open with",
+      "apps": {
+        "auto": "Phone default",
+        "google": "Google Maps",
+        "waze": "Waze",
+        "apple": "Apple Maps"
+      }
     }
   },
   "vehicleDocs": {

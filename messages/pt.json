@@ -1017,7 +1017,14 @@
         "PICKUP_CHECK_OUT": "Saí da coleta",
         "DELIVERY_CHECK_IN": "Cheguei na entrega",
         "DELIVERY_CHECK_OUT": "Saí da entrega"
-      }
+      },
+      "today": "Cargas de hoje",
+      "progress": "{done} de {total} feitas",
+      "now": "Agora",
+      "next": "Próxima",
+      "dayDone": "Todas as cargas de hoje foram feitas",
+      "goPickup": "Ir para a coleta",
+      "goDelivery": "Ir para a entrega"
     },
     "expenses": {
       "odometerRequired": "Digite a leitura do odômetro.",
@@ -1092,6 +1099,15 @@
       "expires": "Válido até {date}",
       "offline": "Offline",
       "close": "Fechar"
+    },
+    "nav": {
+      "openWith": "Abrir com",
+      "apps": {
+        "auto": "Padrão do celular",
+        "google": "Google Maps",
+        "waze": "Waze",
+        "apple": "Apple Maps"
+      }
     }
   },
   "vehicleDocs": {
