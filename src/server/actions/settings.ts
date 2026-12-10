@@ -74,6 +74,9 @@ export async function deleteDieselPrice(id: string): Promise<ActionResult> {
 // ─── Custos recorrentes ─────────────────────────────────────────
 
 const recurringSchema = z.object({
+  id: optionalText,
+  // Na edição: também corrige os lançamentos já gerados deste mês em diante que ainda não foram pagos
+  applyToOpen: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()).default(false),
   category: z.enum(EXPENSE_CATEGORIES),
   description: requiredText,
   amount: z.coerce.number().positive("validation.positive"),
@@ -82,7 +85,7 @@ const recurringSchema = z.object({
   truckId: z.preprocess((v) => (v === "" || v === "none" ? null : v), z.string().nullable()),
 });
 
-export async function saveRecurring(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+export async function saveRecurring(_prev: ActionResult | null, formData: FormData): Promise<ActionResult<{ updated: number }>> {
   return runAction(async () => {
     const user = await assertPermission("settings:write");
     const parsed = recurringSchema.safeParse(formToObject(formData));
@@ -90,9 +93,37 @@ export async function saveRecurring(_prev: ActionResult | null, formData: FormDa
     if (parsed.data.truckId && !(await db.truck.count({ where: { id: parsed.data.truckId, companyId: user.companyId } }))) {
       return { ok: false, error: "validation.invalid" };
     }
-    await db.recurringExpense.create({ data: { ...parsed.data, companyId: user.companyId } });
+    const { id, applyToOpen, ...data } = parsed.data;
+    if (!id) {
+      await db.recurringExpense.create({ data: { ...data, companyId: user.companyId } });
+      revalidatePath("/settings");
+      return { ok: true };
+    }
+
+    await db.recurringExpense.update({ where: { id, companyId: user.companyId }, data });
+    let updated = 0;
+    if (applyToOpen) {
+      // Só o que ainda está em aberto: o que já foi pago fica como o pagamento realmente aconteceu
+      const now = new Date();
+      const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+      const open = await db.transaction.findMany({
+        where: { companyId: user.companyId, recurringId: id, paidAt: null, status: { not: "VOID" }, date: { gte: monthStart } },
+        select: { id: true, date: true },
+      });
+      for (const tx of open) {
+        // Mesmo mês, novo dia de vencimento (mantém a regra de um lançamento por mês)
+        const date = new Date(Date.UTC(tx.date.getUTCFullYear(), tx.date.getUTCMonth(), data.dayOfMonth));
+        await db.transaction.update({
+          where: { id: tx.id },
+          data: { amount: data.amount, description: data.description, category: data.category, vendor: data.vendor, truckId: data.truckId, date, dueDate: date },
+        });
+      }
+      updated = open.length;
+      revalidatePath("/finance", "layout");
+      revalidatePath("/dashboard");
+    }
     revalidatePath("/settings");
-    return { ok: true };
+    return { ok: true, data: { updated } };
   });
 }
 

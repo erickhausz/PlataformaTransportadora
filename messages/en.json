@@ -340,7 +340,7 @@
     "approve": "Book load",
     "saveDraft": "Save as draft",
     "approved": "Load booked. Projected entries were created in Finance.",
-    "draftSaved": "Simulation saved as draft.",
+    "draftSaved": "Draft saved — create the customer proposal (PDF) here",
     "approveHint": "Booking saves the load and creates projected income and direct costs in Finance. Fixed costs and the maintenance reserve are not posted: they come from recurring expenses and real repairs.",
     "needTruck": "Add a truck in Fleet before using the analyzer.",
     "invalid": "Check the required fields: truck, origin, destination, loaded miles and rate.",
@@ -562,7 +562,12 @@
     "generated": "{count, plural, =0 {Nothing new to generate.} one {# entry generated.} other {# entries generated.}}",
     "active": "Active",
     "fromTruck": "Create from truck fixed costs",
-    "fromTruckDone": "{count, plural, =0 {No fixed costs to import.} one {# recurring cost created.} other {# recurring costs created.}}"
+    "fromTruckDone": "{count, plural, =0 {No fixed costs to import.} one {# recurring cost created.} other {# recurring costs created.}}",
+    "editRecurring": "Edit recurring cost",
+    "recurringUpdated": "Recurring cost updated",
+    "recurringUpdatedOpen": "Updated — {count, plural, one {# open entry} other {# open entries}} adjusted too",
+    "applyToOpen": "Also update entries already generated and not paid yet",
+    "applyToOpenHint": "From this month on. Paid entries stay as they were paid."
   },
   "validation": {
     "required": "Required",
@@ -1108,6 +1113,11 @@
         "waze": "Waze",
         "apple": "Apple Maps"
       }
+    },
+    "update": {
+      "title": "New version available",
+      "body": "The app was updated by the office. Tap below to load the new version before continuing.",
+      "button": "Update app"
     }
   },
   "vehicleDocs": {
@@ -1221,5 +1231,12 @@
     "waitDelivery": "Wait at delivery",
     "ongoing": "ongoing",
     "detentionEligible": "Detention: {time} billable"
+  },
+  "proposal": {
+    "button": "Proposal (PDF)",
+    "open": "Open to review",
+    "download": "Download",
+    "english": "English",
+    "portuguese": "Portuguese"
   }
 }

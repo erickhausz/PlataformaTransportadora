@@ -304,7 +304,8 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
       );
       if (res.ok) {
         toast.success(book ? t("approved") : mode ? t("plannedSaved") : t("draftSaved"));
-        router.push(mode ? `/planner?week=${lane.pickupDate}` : "/routes");
+        // Rascunho abre a carga: de lá sai a proposta em PDF para o cliente
+        router.push(mode ? `/planner?week=${lane.pickupDate}` : book ? "/routes" : `/routes/${res.data?.id ?? ""}`);
       } else {
         toast.error(tAll(res.error as never));
       }

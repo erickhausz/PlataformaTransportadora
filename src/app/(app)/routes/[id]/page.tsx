@@ -19,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { CostKey } from "@/lib/calc/route-viability";
 
 import { RouteProof } from "@/components/routes/route-proof";
+import { ProposalButtons } from "@/components/routes/proposal-buttons";
 
 export const metadata = { title: "Load" };
 
@@ -118,7 +119,10 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
           .filter(Boolean)
           .join(" · ")}
         actions={
-          can(user.role, "routes:write") ? <RouteStatusSelect id={route.id} status={route.status} /> : <RouteStatusBadge status={route.status} />
+          <div className="flex flex-wrap items-center gap-2">
+            <ProposalButtons routeId={route.id} />
+            {can(user.role, "routes:write") ? <RouteStatusSelect id={route.id} status={route.status} /> : <RouteStatusBadge status={route.status} />}
+          </div>
         }
       />
 

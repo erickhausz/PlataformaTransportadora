@@ -340,7 +340,7 @@
     "approve": "Fechar carga",
     "saveDraft": "Salvar rascunho",
     "approved": "Carga fechada. Os lançamentos previstos foram criados no Financeiro.",
-    "draftSaved": "Simulação salva como rascunho.",
+    "draftSaved": "Rascunho salvo — gere aqui a proposta em PDF para o cliente",
     "approveHint": "Fechar a carga salva a rota e cria no Financeiro a receita e os custos diretos previstos. Custos fixos e reserva de manutenção não são lançados: eles vêm das despesas recorrentes e dos reparos reais.",
     "needTruck": "Cadastre um caminhão em Frota antes de usar a calculadora.",
     "invalid": "Confira os campos obrigatórios: caminhão, origem, destino, milhas carregadas e frete.",
@@ -562,7 +562,12 @@
     "generated": "{count, plural, =0 {Nada novo para gerar.} one {# lançamento gerado.} other {# lançamentos gerados.}}",
     "active": "Ativo",
     "fromTruck": "Criar a partir dos custos fixos do caminhão",
-    "fromTruckDone": "{count, plural, =0 {Nenhum custo fixo para importar.} one {# custo recorrente criado.} other {# custos recorrentes criados.}}"
+    "fromTruckDone": "{count, plural, =0 {Nenhum custo fixo para importar.} one {# custo recorrente criado.} other {# custos recorrentes criados.}}",
+    "editRecurring": "Editar custo recorrente",
+    "recurringUpdated": "Custo recorrente atualizado",
+    "recurringUpdatedOpen": "Atualizado — {count, plural, one {# lançamento em aberto também foi ajustado} other {# lançamentos em aberto também foram ajustados}}",
+    "applyToOpen": "Atualizar também os lançamentos já gerados e ainda não pagos",
+    "applyToOpenHint": "Deste mês em diante. Os já pagos ficam como foram pagos."
   },
   "validation": {
     "required": "Obrigatório",
@@ -1108,6 +1113,11 @@
         "waze": "Waze",
         "apple": "Apple Maps"
       }
+    },
+    "update": {
+      "title": "Nova versão disponível",
+      "body": "O app foi atualizado pelo escritório. Toque abaixo para carregar a nova versão antes de continuar.",
+      "button": "Atualizar app"
     }
   },
   "vehicleDocs": {
@@ -1221,5 +1231,12 @@
     "waitDelivery": "Espera na entrega",
     "ongoing": "em andamento",
     "detentionEligible": "Detention: {time} cobráveis"
+  },
+  "proposal": {
+    "button": "Proposta (PDF)",
+    "open": "Abrir para conferir",
+    "download": "Baixar",
+    "english": "Inglês",
+    "portuguese": "Português"
   }
 }

@@ -23,7 +23,8 @@ export function useFormAction(
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(async (prev, formData) => {
     const res = await action(prev, formData);
     if (res.ok) {
-      toast.success(opts.successMessage ?? t("common.saved"));
+      // successMessage "" = a própria action já mostrou uma mensagem mais específica
+      if (opts.successMessage !== "") toast.success(opts.successMessage ?? t("common.saved"));
       opts.onSuccess?.();
       if (opts.redirectTo) router.push(opts.redirectTo);
       else router.refresh();

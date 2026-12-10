@@ -68,6 +68,8 @@ export default async function SettingsPage() {
             dayOfMonth: r.dayOfMonth,
             active: r.active,
             truckUnit: r.truck?.unitNumber ?? null,
+            truckId: r.truckId,
+            vendor: r.vendor,
           }))}
         />
       </div>

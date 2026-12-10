@@ -9,6 +9,7 @@ import { LocaleToggle } from "@/components/layout/locale-toggle";
 import { Button } from "@/components/ui/button";
 import { DriverBottomNav } from "@/components/driver/bottom-nav";
 import { InstallBanner, ServiceWorkerRegister } from "@/components/driver/pwa";
+import { VersionGuard } from "@/components/driver/version-guard";
 
 export const metadata = { title: { default: "Driver", template: "%s · CSL Driver" }, appleWebApp: { capable: true, title: "CSL Driver", statusBarStyle: "black-translucent" } };
 export const viewport: Viewport = { themeColor: "#16254b", width: "device-width", initialScale: 1, viewportFit: "cover" };
@@ -41,6 +42,7 @@ export default async function DriverAppLayout({ children }: { children: React.Re
       <main className="mx-auto max-w-lg px-3 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">{children}</main>
       <DriverBottomNav />
       <ServiceWorkerRegister />
+      <VersionGuard />
     </div>
   );
 }
