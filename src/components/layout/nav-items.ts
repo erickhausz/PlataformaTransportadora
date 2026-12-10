@@ -3,6 +3,7 @@ import {
   Calculator,
   Container,
   CalendarDays,
+  ClipboardCheck,
   CreditCard,
   Handshake,
   LineChart,
@@ -23,6 +24,7 @@ export type NavKey =
   | "routes"
   | "customers"
   | "planner"
+  | "reconciliation"
   | "trucks"
   | "trailers"
   | "drivers"
@@ -55,6 +57,7 @@ export const NAV: NavGroup[] = [
       { key: "planner", href: "/planner", icon: CalendarDays, permission: "routes:read" },
       { key: "routes", href: "/routes", icon: BarChart3, permission: "routes:read" },
       { key: "customers", href: "/customers", icon: Handshake, permission: "routes:read" },
+      { key: "reconciliation", href: "/reconciliation", icon: ClipboardCheck, permission: "fleet:read" },
     ],
   },
   {

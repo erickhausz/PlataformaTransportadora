@@ -9,6 +9,8 @@ import { toTruckDTO } from "@/server/queries/fleet";
 import { deleteTruck } from "@/server/actions/fleet";
 import { PageHeader } from "@/components/shared/page-header";
 import { TruckForm } from "@/components/fleet/truck-form";
+import { VehicleDocuments } from "@/components/fleet/vehicle-documents";
+import { listVehicleDocuments } from "@/server/queries/vehicle-documents";
 import { DeleteButton } from "@/components/forms/delete-button";
 
 export default async function EditTruckPage({ params }: PageProps<"/fleet/trucks/[id]">) {
@@ -16,7 +18,7 @@ export default async function EditTruckPage({ params }: PageProps<"/fleet/trucks
   const { id } = await params;
   const truck = await db.truck.findFirst({ where: { id, companyId: user.companyId } });
   if (!truck) notFound();
-  const [t, tn] = await Promise.all([getTranslations("trucks"), getTranslations("nav")]);
+  const [t, tn, docs] = await Promise.all([getTranslations("trucks"), getTranslations("nav"), listVehicleDocuments(user.companyId, { truckId: truck.id })]);
 
   return (
     <>
@@ -33,7 +35,10 @@ export default async function EditTruckPage({ params }: PageProps<"/fleet/trucks
           </>
         }
       />
-      <TruckForm truck={toTruckDTO(truck)} />
+      <div className="grid gap-4">
+        <TruckForm truck={toTruckDTO(truck)} />
+        <VehicleDocuments owner={{ truckId: truck.id }} docs={docs} canWrite />
+      </div>
     </>
   );
 }

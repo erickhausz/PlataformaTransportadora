@@ -38,7 +38,7 @@ function Brand({ companyName }: { companyName: string }) {
   );
 }
 
-export function AppShell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
+export function AppShell({ user, children, badges }: { user: ShellUser; children: React.ReactNode; badges?: Partial<Record<string, number>> }) {
   const [open, setOpen] = useState(false);
   const t = useTranslations();
   const initials = user.name
@@ -53,7 +53,7 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
       {/* Sidebar fixa no desktop */}
       <aside className="no-print sticky top-0 hidden h-svh w-60 shrink-0 flex-col gap-6 border-r bg-sidebar p-4 lg:flex">
         <Brand companyName={user.companyName} />
-        <AppNav role={user.role} />
+        <AppNav role={user.role} badges={badges} />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -73,7 +73,7 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
                   </div>
                 </SheetTitle>
               </SheetHeader>
-              <AppNav role={user.role} onNavigate={() => setOpen(false)} />
+              <AppNav role={user.role} onNavigate={() => setOpen(false)} badges={badges} />
             </SheetContent>
           </Sheet>
           <div className="lg:hidden">

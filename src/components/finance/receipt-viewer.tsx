@@ -6,10 +6,13 @@ import { Download, ExternalLink, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-export type ReceiptRef = { id?: string; path?: string; mime: string | null; name: string | null };
+/** `doc` aponta para documentos operacionais (/api/documents/view: veículo, carga, DVIR, gasto do motorista). */
+export type ReceiptRef = { id?: string; path?: string; mime: string | null; name: string | null; doc?: { type: "vehicle" | "route" | "dvir" | "expense"; id: string; i?: number } };
 
 const query = (r: ReceiptRef, download = false) =>
-  `/api/receipts/view?${r.id ? `id=${encodeURIComponent(r.id)}` : `path=${encodeURIComponent(r.path ?? "")}&mime=${encodeURIComponent(r.mime ?? "")}`}${download ? "&download=1" : ""}`;
+  r.doc
+    ? `/api/documents/view?type=${r.doc.type}&id=${encodeURIComponent(r.doc.id)}${r.doc.i !== undefined ? `&i=${r.doc.i}` : ""}${download ? "&download=1" : ""}`
+    : `/api/receipts/view?${r.id ? `id=${encodeURIComponent(r.id)}` : `path=${encodeURIComponent(r.path ?? "")}&mime=${encodeURIComponent(r.mime ?? "")}`}${download ? "&download=1" : ""}`;
 
 /** Busca a URL assinada (válida por 60 min) do comprovante. */
 export async function fetchReceiptUrl(r: ReceiptRef, download = false) {

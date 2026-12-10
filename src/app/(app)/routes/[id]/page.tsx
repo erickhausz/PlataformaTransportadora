@@ -18,6 +18,8 @@ import { CostBreakdownChart } from "@/components/charts/cost-breakdown-chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { CostKey } from "@/lib/calc/route-viability";
 
+import { RouteProof } from "@/components/routes/route-proof";
+
 export const metadata = { title: "Load" };
 
 export default async function RouteDetailPage({ params }: PageProps<"/routes/[id]">) {
@@ -30,6 +32,8 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
       trailer: { select: { unitNumber: true } },
       driver: { select: { firstName: true, lastName: true } },
       transactions: { orderBy: [{ type: "desc" }, { amount: "desc" }] },
+      events: { orderBy: { at: "asc" } },
+      documents: { orderBy: { createdAt: "desc" } },
     },
   });
   if (!route) notFound();
@@ -203,6 +207,10 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
               <CostBreakdownChart data={costs.map((c) => ({ label: ta(`costs.${c.key}`), amount: c.amount }))} total={totalCost} />
             </CardContent>
           </Card>
+          <RouteProof
+            events={route.events.map((e) => ({ type: e.type, at: e.at.toISOString(), lat: e.lat, lon: e.lon }))}
+            documents={route.documents.map((d) => ({ id: d.id, kind: d.kind, name: d.name, mime: d.mime, createdAt: d.createdAt.toISOString() }))}
+          />
         </div>
       </div>
     </>

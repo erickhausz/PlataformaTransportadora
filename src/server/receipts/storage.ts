@@ -8,6 +8,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * arquivo por URL assinada e temporária.
  */
 export const RECEIPTS_BUCKET = "receipts";
+/** Documentos operacionais: BOL/POD das cargas, fotos do DVIR e porta-luvas digital dos veículos */
+export const DOCUMENTS_BUCKET = "documents";
 export const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
 export const SIGNED_URL_SECONDS = 60 * 60;
 
@@ -28,7 +30,7 @@ export class StorageNotConfiguredError extends Error {
 }
 
 let client: SupabaseClient | null = null;
-let bucketReady = false;
+const readyBuckets = new Set<string>();
 
 function storage() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -39,18 +41,48 @@ function storage() {
 }
 
 /** Cria o bucket privado na primeira vez (idempotente). */
-async function ensureBucket(sb: SupabaseClient) {
-  if (bucketReady) return;
-  const { data } = await sb.storage.getBucket(RECEIPTS_BUCKET);
+async function ensureBucket(sb: SupabaseClient, bucket = RECEIPTS_BUCKET) {
+  if (readyBuckets.has(bucket)) return;
+  const { data } = await sb.storage.getBucket(bucket);
   if (!data) {
-    const { error } = await sb.storage.createBucket(RECEIPTS_BUCKET, {
+    const { error } = await sb.storage.createBucket(bucket, {
       public: false,
       fileSizeLimit: MAX_RECEIPT_BYTES,
       allowedMimeTypes: ACCEPTED_MIME,
     });
     if (error && !/already exists/i.test(error.message)) throw error;
   }
-  bucketReady = true;
+  readyBuckets.add(bucket);
+}
+
+export const extensionFor = (mime: string) => EXT_BY_MIME[mime] ?? "bin";
+
+/** Upload genérico para o bucket de documentos, no caminho informado (já com a pasta da empresa). */
+export async function uploadDocument(folder: string, file: { bytes: Buffer; mime: string }) {
+  const sb = storage();
+  await ensureBucket(sb, DOCUMENTS_BUCKET);
+  const path = `${folder}/${randomUUID()}.${extensionFor(file.mime)}`;
+  const { error } = await sb.storage.from(DOCUMENTS_BUCKET).upload(path, file.bytes, { contentType: file.mime, upsert: false });
+  if (error) throw error;
+  return path;
+}
+
+export async function signedDocumentUrl(path: string, seconds = SIGNED_URL_SECONDS, download?: string) {
+  const { data, error } = await storage()
+    .storage.from(DOCUMENTS_BUCKET)
+    .createSignedUrl(path, seconds, download ? { download } : undefined);
+  if (error || !data) throw error ?? new Error("signed_url_failed");
+  return data.signedUrl;
+}
+
+export async function downloadDocument(path: string) {
+  const { data, error } = await storage().storage.from(DOCUMENTS_BUCKET).download(path);
+  if (error || !data) throw error ?? new Error("download_failed");
+  return Buffer.from(await data.arrayBuffer());
+}
+
+export async function deleteDocuments(paths: string[]) {
+  if (paths.length) await storage().storage.from(DOCUMENTS_BUCKET).remove(paths);
 }
 
 function newPath(companyId: string, mime: string) {

@@ -8,7 +8,7 @@ import { can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { NAV } from "./nav-items";
 
-export function AppNav({ role, onNavigate }: { role: UserRole; onNavigate?: () => void }) {
+export function AppNav({ role, onNavigate, badges = {} }: { role: UserRole; onNavigate?: () => void; badges?: Partial<Record<string, number>> }) {
   const pathname = usePathname();
   const t = useTranslations("nav");
 
@@ -41,6 +41,11 @@ export function AppNav({ role, onNavigate }: { role: UserRole; onNavigate?: () =
                 >
                   <item.icon className="size-4 shrink-0" />
                   {t(item.key)}
+                  {!!badges[item.key] && (
+                    <span className="ml-auto min-w-5 rounded-full bg-status-critical px-1.5 text-center text-[11px] leading-5 font-semibold text-white tabular-nums">
+                      {badges[item.key]! > 99 ? "99+" : badges[item.key]}
+                    </span>
+                  )}
                 </Link>
               );
             })}

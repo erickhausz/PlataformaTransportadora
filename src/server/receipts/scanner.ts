@@ -95,13 +95,30 @@ function clean(raw: Record<string, unknown>): ReceiptScan {
   };
 }
 
+// Reserva quando o modelo principal está sobrecarregado (503) ou no limite de uso (429)
+const FALLBACK_MODEL = "gemini-3.5-flash-lite";
+const isTransient = (e: unknown) => /\b(429|500|503)\b|overloaded|high demand|unavailable/i.test((e as Error)?.message ?? "");
+
 export async function scanReceipt(file: { bytes: Buffer; mime: string }): Promise<ReceiptScan | null> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
-  const model = new GoogleGenerativeAI(key).getGenerativeModel({
-    model: MODEL,
-    generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0 },
-  });
-  const result = await model.generateContent([{ inlineData: { data: file.bytes.toString("base64"), mimeType: file.mime } }, { text: PROMPT }]);
-  return clean(JSON.parse(result.response.text()) as Record<string, unknown>);
+  const ai = new GoogleGenerativeAI(key);
+  const content = [{ inlineData: { data: file.bytes.toString("base64"), mimeType: file.mime } }, { text: PROMPT }];
+  const attempts = [MODEL, MODEL, FALLBACK_MODEL];
+  let lastError: unknown;
+  for (let i = 0; i < attempts.length; i++) {
+    try {
+      const model = ai.getGenerativeModel({
+        model: attempts[i],
+        generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0 },
+      });
+      const result = await model.generateContent(content);
+      return clean(JSON.parse(result.response.text()) as Record<string, unknown>);
+    } catch (e) {
+      lastError = e;
+      if (!isTransient(e)) break;
+      if (i === 0) await new Promise((r) => setTimeout(r, 1200));
+    }
+  }
+  throw lastError;
 }
