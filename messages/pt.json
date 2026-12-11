@@ -55,7 +55,9 @@
     "customers": "Clientes",
     "planner": "Programação semanal",
     "reconciliation": "Conciliação",
-    "settlements": "Acertos de motoristas"
+    "settlements": "Acertos de motoristas",
+    "operations": "Operação",
+    "fleetAndSetup": "Frota & cadastros"
   },
   "header": {
     "theme": "Tema",
@@ -64,7 +66,10 @@
     "system": "Sistema",
     "language": "Idioma",
     "menu": "Menu",
-    "signOut": "Sair"
+    "signOut": "Sair",
+    "details": "Detalhes",
+    "collapse": "Recolher menu",
+    "expand": "Expandir menu"
   },
   "auth": {
     "signIn": "Entrar",
@@ -357,7 +362,13 @@
     "returnEmptyOff": "Sem volta (só ida)",
     "returnEmptyHint": "Retorno sem carga da entrega até {to}. Somado às milhas vazias, ao diesel e aos dias.",
     "dieselRegion": "Região do diesel (EIA)",
-    "dieselEdited": "valor editado"
+    "dieselEdited": "valor editado",
+    "decision": {
+      "go": "GO — Carga lucrativa",
+      "caution": "ATENÇÃO — Margem apertada",
+      "noGo": "NO-GO — Prejuízo ou abaixo da meta",
+      "waiting": "Preencha milhas, frete e diesel"
+    }
   },
   "routes": {
     "title": "Cargas",
@@ -989,9 +1000,9 @@
     "checkInFirst": "Registre a chegada primeiro.",
     "odometerLower": "O odômetro está menor que a última leitura. Confira o número.",
     "tabs": {
-      "route": "Carga",
+      "route": "Rota",
       "expenses": "Gastos",
-      "inspection": "DVIR",
+      "inspection": "Inspeção DOT",
       "documents": "Documentos"
     },
     "install": {
@@ -1183,7 +1194,8 @@
         "osd_notes": "Descreva a sobra, falta ou avaria.",
         "storage_not_configured": "Armazenamento não configurado. Avise o escritório.",
         "unauthorized": "Sua sessão expirou. Entre de novo."
-      }
+      },
+      "successTitle": "Entrega concluída"
     }
   },
   "vehicleDocs": {
@@ -1289,7 +1301,9 @@
       "resolvePlaceholder": "O que foi feito (ex.: pneu trocado no TA de Amarillo)",
       "resolved": "Defeito marcado como resolvido",
       "resolve": "Marcar resolvido"
-    }
+    },
+    "validateTitle": "Dados lidos pela IA — valide",
+    "inbox": "Caixa de entrada · {count} pendentes"
   },
   "routeProof": {
     "title": "App do motorista",
@@ -1432,5 +1446,14 @@
     "history": "Acertos fechados",
     "historyEmpty": "Nenhum acerto ainda.",
     "number": "Nº"
+  },
+  "pipeline": {
+    "RATE_CON": "Rate Con",
+    "BOL": "BOL",
+    "POD": "POD assinado",
+    "INVOICE": "Fatura",
+    "PAID": "Pago",
+    "progress": "{done} de {total} etapas concluídas",
+    "title": "Ciclo da carga"
   }
 }

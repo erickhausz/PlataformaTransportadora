@@ -21,6 +21,7 @@ import type { CostKey } from "@/lib/calc/route-viability";
 import { RouteProof } from "@/components/routes/route-proof";
 import { ProposalButtons } from "@/components/routes/proposal-buttons";
 import { LoadDocuments } from "@/components/routes/load-documents";
+import { LoadPipeline } from "@/components/routes/load-pipeline";
 import { dwellFor } from "@/lib/detention";
 import { ACCESSORIALS } from "@/server/proposal/text";
 
@@ -136,6 +137,18 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
           </div>
         }
       />
+
+      <Card className="mb-4 px-4 py-4 sm:px-8">
+        <LoadPipeline
+          state={{
+            RATE_CON: route.documents.some((d) => d.kind === "RATE_CON"),
+            BOL: route.documents.some((d) => d.kind === "BOL"),
+            POD: !!route.podSignature || route.documents.some((d) => d.kind === "POD"),
+            INVOICE: !!route.invoice,
+            PAID: route.status === "PAID",
+          }}
+        />
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
         <div className="grid gap-4">

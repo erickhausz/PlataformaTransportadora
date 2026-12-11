@@ -157,7 +157,7 @@ export default async function IncomeStatementPage({ searchParams }: PageProps<"/
           {kpis.map((k) => (
             <Card key={k.label} className={cn("gap-1 py-4", k.highlight && (k.value >= 0 ? "border-status-good/40 bg-status-good/5" : "border-status-critical/40 bg-status-critical/5"))}>
               <CardContent className="grid gap-1 px-4">
-                <p className="text-xs text-muted-foreground">{k.label}</p>
+                <p className="kpi-label text-[11px]">{k.label}</p>
                 <p className={cn("text-xl font-semibold tabular-nums sm:text-2xl", k.value < 0 && "text-status-critical")}>{formatUsd(k.value)}</p>
                 <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                   {k.sub && <span>{k.sub}</span>}
@@ -204,7 +204,7 @@ export default async function IncomeStatementPage({ searchParams }: PageProps<"/
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
+                <tr className="border-b bg-muted/40 text-[11px] tracking-wider text-muted-foreground uppercase">
                   <th className="px-4 py-2.5 text-left font-medium">{t("account")}</th>
                   <th className="px-3 py-2.5 text-right font-medium">{t("amount")}</th>
                   <th className="hidden w-40 px-3 py-2.5 text-left font-medium sm:table-cell">{t("pctOfRevenue")}</th>
@@ -232,7 +232,7 @@ export default async function IncomeStatementPage({ searchParams }: PageProps<"/
                         "border-l-4",
                         SECTION_ACCENT[r.section],
                         r.kind === "line" && "hover:bg-muted/40",
-                        r.kind === "subtotal" && "border-t font-medium",
+                        r.kind === "subtotal" && "border-t bg-muted/30 font-semibold",
                         isResult && "border-y-2 font-semibold",
                         isResult && (negative ? "bg-status-critical/10" : "bg-status-good/10"),
                       )}
@@ -282,7 +282,7 @@ export default async function IncomeStatementPage({ searchParams }: PageProps<"/
           ].map((m) => (
             <Card key={m.label} className="gap-1 py-3">
               <CardContent className="grid gap-0.5 px-4">
-                <p className="text-xs text-muted-foreground">{m.label}</p>
+                <p className="kpi-label text-[11px]">{m.label}</p>
                 <p className="font-semibold tabular-nums sm:text-lg">{m.value}</p>
                 <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
                   <Change value={m.ch} polarity={m.pol} /> {t("previousShort", { value: m.prev })}

@@ -14,18 +14,26 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { RouteStatusBadge, ViabilityBadge } from "@/components/shared/badges";
 import { RouteStatusSelect } from "@/components/routes/route-status-select";
 import { DeleteButton } from "@/components/forms/delete-button";
+import { LoadPipeline } from "@/components/routes/load-pipeline";
 
 export const metadata = { title: "Loads" };
 
 export default async function RoutesPage() {
   const user = await requirePermission("routes:read");
-  const [t, tc, locale, routes] = await Promise.all([
+  const [t, tp, tc, locale, routes] = await Promise.all([
     getTranslations("routes"),
+    getTranslations("pipeline"),
     getTranslations("common"),
     getLocale(),
     db.route.findMany({
       where: { companyId: user.companyId },
-      include: { truck: { select: { unitNumber: true } }, driver: { select: { firstName: true, lastName: true } } },
+      include: {
+        truck: { select: { unitNumber: true } },
+        driver: { select: { firstName: true, lastName: true } },
+        documents: { select: { kind: true } },
+        podSignature: { select: { id: true } },
+        invoice: { select: { id: true } },
+      },
       orderBy: [{ pickupDate: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
       take: 300,
     }),
@@ -53,6 +61,13 @@ export default async function RoutesPage() {
     margin: num(r.marginPct),
     rpm: num(r.realRpm),
     viability: r.viability,
+    pipeline: {
+      RATE_CON: r.documents.some((d) => d.kind === "RATE_CON"),
+      BOL: r.documents.some((d) => d.kind === "BOL"),
+      POD: !!r.podSignature || r.documents.some((d) => d.kind === "POD"),
+      INVOICE: !!r.invoice,
+      PAID: r.status === "PAID",
+    },
   }));
 
   return (
@@ -92,6 +107,7 @@ export default async function RoutesPage() {
                       <dd className="font-medium tabular-nums">{formatRate(r.rpm)}</dd>
                     </div>
                   </dl>
+                  <LoadPipeline state={r.pipeline} />
                   <div className="flex items-center justify-between gap-2">
                     {canWrite ? <RouteStatusSelect id={r.id} status={r.status} /> : <RouteStatusBadge status={r.status} />}
                     {canWrite && r.status === "DRAFT" && <DeleteButton action={deleteRoute.bind(null, r.id)} iconOnly />}
@@ -116,6 +132,7 @@ export default async function RoutesPage() {
                   <TableHead className="text-right">{t("profit")}</TableHead>
                   <TableHead className="text-right">{t("margin")}</TableHead>
                   <TableHead>{t("viability")}</TableHead>
+                  <TableHead>{tp("title")}</TableHead>
                   <TableHead>{tc("status")}</TableHead>
                   {canWrite && <TableHead className="w-10" />}
                 </TableRow>
@@ -141,6 +158,9 @@ export default async function RoutesPage() {
                     <TableCell className="text-right">{formatPct(r.margin)}</TableCell>
                     <TableCell>
                       <ViabilityBadge level={r.viability} />
+                    </TableCell>
+                    <TableCell>
+                      <LoadPipeline state={r.pipeline} compact />
                     </TableCell>
                     <TableCell>{canWrite ? <RouteStatusSelect id={r.id} status={r.status} /> : <RouteStatusBadge status={r.status} />}</TableCell>
                     {canWrite && (

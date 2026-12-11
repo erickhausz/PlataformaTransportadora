@@ -151,22 +151,71 @@
   --series-6: #008300;
   --series-7: #6250d6;
   --series-8: #e34948;
-  --chart-grid: #e1e0d9;
+  --chart-grid: #eef2f6;
   --chart-axis: #898781;
 
-  --status-good: #0ca30c;
-  --status-warning: #fab219;
-  --status-critical: #d03b3b;
-  --status-good-ink: #006300;
+  /* Semântica rígida: esmeralda = lucro/aprovado, âmbar = atenção/pendente, carmesim = prejuízo/defeito */
+  --status-good: #059669; /* emerald-600 */
+  --status-warning: #d97706; /* amber-600 */
+  --status-critical: #e11d48; /* rose-600 */
+  --status-good-ink: #047857; /* emerald-700 */
+
+  /* Superfícies do escritório: fundo slate-50, cards brancos com borda sutil */
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --border: rgb(226 232 240 / 0.8); /* slate-200/80 */
+  --input: #e2e8f0;
+  --destructive: #e11d48;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f172a;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: rgb(226 232 240 / 0.8);
+  --action: #2563eb; /* blue-600: ações primárias de destaque */
 }
 
 .dark {
-  /* No escuro o azul-marinho some no fundo: o dourado da marca assume a primária */
-  --primary: #d4a24c;
-  --primary-foreground: #16254b;
-  --ring: #d4a24c;
-  --sidebar-primary: #d4a24c;
-  --sidebar-primary-foreground: #16254b;
+  /* Cabine/noturno: zinc-950 profundo, superfícies zinc-900; no escuro o azul-marinho some,
+     então as ações primárias usam blue-600 */
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --ring: #3b82f6;
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #121215;
+  --card-foreground: #fafafa;
+  --popover: #121215;
+  --popover-foreground: #fafafa;
+  --muted: #18181b;
+  --muted-foreground: #a1a1aa;
+  --accent: #1f1f23;
+  --accent-foreground: #fafafa;
+  --secondary: #1f1f23;
+  --secondary-foreground: #fafafa;
+  --border: #27272a; /* zinc-800 */
+  --input: #27272a;
+  --destructive: #f43f5e;
+  --sidebar: #09090b;
+  --sidebar-foreground: #fafafa;
+  --sidebar-accent: #18181b;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: #27272a;
+  --action: #3b82f6;
+  --status-good: #10b981; /* emerald-500 */
+  --status-warning: #f59e0b; /* amber-500 */
+  --status-critical: #f43f5e; /* rose-500 */
 
   --series-1: #3987e5;
   --series-2: #d95926;
@@ -176,7 +225,7 @@
   --series-6: #008300;
   --series-7: #9085e9;
   --series-8: #e66767;
-  --chart-grid: #2c2c2a;
+  --chart-grid: #27272a;
   --chart-axis: #898781;
 
   --status-good-ink: #0ca30c;
@@ -190,13 +239,42 @@
   --color-status-warning: var(--status-warning);
   --color-status-critical: var(--status-critical);
   --color-status-good-ink: var(--status-good-ink);
+  --color-action: var(--action);
 }
 
 @layer base {
   /* Números alinhados em tabelas financeiras */
+  /* Finanças: dígitos de largura fixa em toda a interface ($, milhas, MPG, RPM ficam alinhados) */
+  body,
   table {
     font-variant-numeric: tabular-nums;
   }
+  /* Rótulo padrão de KPI e de seção */
+  .kpi-label {
+    @apply text-xs font-medium tracking-wider text-muted-foreground uppercase;
+  }
+}
+
+/* ─── App do motorista (/driver): estilo de app nativo ─────────────
+   Alvos de toque de no mínimo 52 px (polegar, luva), cantos bem arredondados e
+   bordas mais fortes para ler sob sol forte ou na cabine à noite. */
+.driver-app [data-slot="button"]:not([data-size="sm"]):not([data-size="xs"]):not([data-size^="icon"]) {
+  min-height: 52px;
+  border-radius: 0.875rem;
+}
+.driver-app [data-slot="card"] {
+  border-radius: 1rem;
+}
+.driver-app input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.driver-app [data-slot="select-trigger"] {
+  min-height: 48px;
+  font-size: 16px; /* 16 px evita o zoom automático do iOS ao focar */
+}
+.driver-app {
+  --border: rgb(203 213 225); /* slate-300: mais contraste ao sol */
+}
+.dark .driver-app {
+  --border: #3f3f46; /* zinc-700 */
 }
 
 /* Impressão do DRE: só o conteúdo, fundo branco, sem navegação */

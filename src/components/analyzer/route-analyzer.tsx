@@ -88,6 +88,23 @@ const VERDICT: Record<Viability, { icon: typeof CircleCheck; className: string; 
   },
 };
 
+/** Título de card numerado: o formulário vira passos (equipamento → trajeto → valores → custos). */
+function StepTitle({ n, children }: { n: number; children: React.ReactNode }) {
+  return (
+    <CardTitle className="flex items-center gap-2.5 text-base">
+      <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums">{n}</span>
+      {children}
+    </CardTitle>
+  );
+}
+
+/** Semáforo de decisão: rótulo curto e direto, como se fala no despacho. */
+const DECISION: Record<Viability, { key: "go" | "caution" | "noGo"; banner: string; text: string }> = {
+  GREEN: { key: "go", banner: "bg-emerald-600 dark:bg-emerald-500", text: "text-white" },
+  YELLOW: { key: "caution", banner: "bg-amber-500", text: "text-amber-950" },
+  RED: { key: "noGo", banner: "bg-rose-600 dark:bg-rose-500", text: "text-white" },
+};
+
 const point = (label: string, city: string, state: string, c: { lat: number; lon: number } | null): LocationValue | null =>
   c ? { label, city, state, lat: c.lat, lon: c.lon } : null;
 
@@ -338,6 +355,7 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
   };
 
   const verdict = VERDICT[result.viability];
+  const decision = DECISION[result.viability];
   const breakdown = result.breakdown.map((b) => ({
     label: t(`costs.${b.key}`),
     amount: b.amount,
@@ -370,12 +388,12 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
   ];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start xl:grid-cols-[minmax(0,1fr)_440px]">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] lg:items-start">
       {/* ─── Inputs ─── */}
       <div className="grid gap-4">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t("equipment")}</CardTitle>
+            <StepTitle n={1}>{t("equipment")}</StepTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-3">
             <Field name="truck" label={t("truck")}>
@@ -445,7 +463,7 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
         <Card className="overflow-visible">
           <CardHeader className="flex flex-wrap items-start justify-between gap-2">
             <div className="grid gap-1.5">
-              <CardTitle className="text-base">{t("lane")}</CardTitle>
+              <StepTitle n={2}>{t("lane")}</StepTitle>
               <CardDescription>{tg("laneHint")}</CardDescription>
             </div>
             {canSave && <RateConImport onApply={applyRateCon} />}
@@ -573,25 +591,10 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
           </CardContent>
         </Card>
 
-        <RouteMapCard
-          map={{
-            current,
-            pickup,
-            delivery,
-            stops: selectedStops,
-            deadheadPath: legs.deadhead?.geometry ?? null,
-            loadedPath: legs.loaded?.geometry ?? null,
-          }}
-          deadhead={legs.deadhead}
-          loaded={legs.loaded}
-          loading={legs.loading}
-          error={legs.error}
-          provider={legs.loaded?.provider ?? legs.deadhead?.provider ?? null}
-        />
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t("milesAndRate")}</CardTitle>
+            <StepTitle n={3}>{t("milesAndRate")}</StepTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <MilesField
@@ -702,7 +705,7 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t("loadCosts")}</CardTitle>
+            <StepTitle n={4}>{t("loadCosts")}</StepTitle>
             <CardDescription>{t("loadCostsHint")}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
@@ -733,40 +736,45 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
       </div>
 
       {/* ─── Resultados ─── */}
-      <div className="grid gap-4 lg:sticky lg:top-20">
-        <Card className={cn("border-2 transition-colors", ready ? verdict.className : "border-dashed")}>
-          <CardContent className="grid gap-4">
-            <div className="flex items-center gap-3">
-              {ready ? <verdict.icon className={cn("size-9 shrink-0", verdict.iconClass)} aria-hidden /> : <Info className="size-9 shrink-0 text-muted-foreground" aria-hidden />}
-              <div>
-                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("results")}</p>
-                <p className="text-lg font-semibold">{ready ? tv(result.viability) : "—"}</p>
-              </div>
+      <div className="grid gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto lg:pr-1">
+        {/* Semáforo de decisão: GO / ATENÇÃO / NO-GO em destaque */}
+        <div className={cn("overflow-hidden rounded-xl border shadow-xs", !ready && "border-dashed")}>
+          <div className={cn("flex items-center gap-3 px-5 py-4", ready ? `${decision.banner} ${decision.text}` : "bg-muted text-muted-foreground")}>
+            {ready ? <verdict.icon className="size-9 shrink-0" aria-hidden /> : <Info className="size-9 shrink-0" aria-hidden />}
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold tracking-wider uppercase opacity-80">{t("results")}</p>
+              <p className="text-xl leading-tight font-bold tracking-tight">{ready ? t(`decision.${decision.key}`) : t("decision.waiting")}</p>
+              {ready && <p className="text-sm opacity-90">{tv(result.viability)}</p>}
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <p className="text-xs text-muted-foreground">{t("netProfit")}</p>
-                <p className={cn("text-2xl font-semibold tabular-nums", result.netProfit < 0 && "text-status-critical")}>{formatUsd(result.netProfit)}</p>
+          </div>
+          <div className="grid grid-cols-2 divide-x divide-y bg-card sm:grid-cols-4 sm:divide-y-0 lg:grid-cols-2 lg:divide-y xl:grid-cols-4 xl:divide-y-0">
+            {[
+              { label: t("netProfit"), value: formatUsd(result.netProfit), bad: result.netProfit < 0 },
+              { label: t("realRpm"), value: `${formatRate(result.realRpm)}${tc("perMile")}`, hint: t("realRpmHint") },
+              { label: t("cpm"), value: `${formatRate(result.cpm)}${tc("perMile")}`, hint: t("cpmHint") },
+              { label: t("margin"), value: formatPct(result.marginPct), bad: result.marginPct < 0 },
+            ].map((k) => (
+              <div key={k.label} className="px-4 py-3" title={k.hint}>
+                <p className="kpi-label text-[10px]">{k.label}</p>
+                <p className={cn("mt-0.5 text-lg font-semibold tabular-nums", k.bad && "text-status-critical")}>{ready ? k.value : "—"}</p>
               </div>
-              <div>
-                <p className="text-xs text-muted-foreground">{t("margin")}</p>
-                <p className={cn("text-2xl font-semibold tabular-nums", result.marginPct < 0 && "text-status-critical")}>{formatPct(result.marginPct)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            ))}
+          </div>
+        </div>
 
-        <Card>
+        <Card size="sm">
           <CardContent>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-              {metrics.map((m) => (
-                <div key={m.label}>
-                  <dt className="text-xs text-muted-foreground" title={m.hint}>
-                    {m.label}
-                  </dt>
-                  <dd className="font-semibold tabular-nums">{m.value}</dd>
-                </div>
-              ))}
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
+              {metrics
+                .filter((m) => m.label !== t("realRpm") && m.label !== t("cpm"))
+                .map((m) => (
+                  <div key={m.label}>
+                    <dt className="kpi-label text-[10px]" title={m.hint}>
+                      {m.label}
+                    </dt>
+                    <dd className="font-semibold tabular-nums">{m.value}</dd>
+                  </div>
+                ))}
             </dl>
           </CardContent>
         </Card>
@@ -783,6 +791,22 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
             )}
           </CardContent>
         </Card>
+
+        <RouteMapCard
+          map={{
+            current,
+            pickup,
+            delivery,
+            stops: selectedStops,
+            deadheadPath: legs.deadhead?.geometry ?? null,
+            loadedPath: legs.loaded?.geometry ?? null,
+          }}
+          deadhead={legs.deadhead}
+          loaded={legs.loaded}
+          loading={legs.loading}
+          error={legs.error}
+          provider={legs.loaded?.provider ?? legs.deadhead?.provider ?? null}
+        />
 
         {canSave && (
           <div className="grid gap-2">

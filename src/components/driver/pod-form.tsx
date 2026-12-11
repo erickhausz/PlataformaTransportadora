@@ -34,6 +34,7 @@ export function PodForm({ load }: { load: Load }) {
   const [notes, setNotes] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
+  const [finished, setFinished] = useState<{ gps: boolean } | null>(null);
 
   const toggle = (k: string) => setOsd((list) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]));
   const addPhotos = async (files: FileList | null) => {
@@ -75,13 +76,32 @@ export function PodForm({ load }: { load: Load }) {
         return;
       }
       toast.success(pos ? t("done") : t("doneNoGps"));
-      router.push("/driver");
+      setFinished({ gps: !!pos });
       router.refresh();
     } catch {
       toast.error(t("errors.upload_failed"));
       setBusy(false);
     }
   };
+
+  // Confirmação em tela cheia: o motorista vê na hora que o POD foi registrado
+  if (finished) {
+    return (
+      <div className="grid min-h-[60svh] content-center justify-items-center gap-4 text-center">
+        <span className="flex size-24 items-center justify-center rounded-full bg-emerald-500/15">
+          <CheckCircle2 className="size-14 text-emerald-600 dark:text-emerald-400" />
+        </span>
+        <div className="grid gap-1">
+          <p className="text-2xl font-bold">{t("successTitle")}</p>
+          <p className="max-w-xs text-sm text-muted-foreground">{finished.gps ? t("done") : t("doneNoGps")}</p>
+          <p className="text-sm font-medium">{name.trim()}</p>
+        </div>
+        <Button className="w-full max-w-xs" onClick={() => router.push("/driver")}>
+          {t("back")}
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-3">

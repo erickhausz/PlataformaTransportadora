@@ -29,22 +29,39 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const { kpis } = data;
 
   const tiles = [
-    { label: t("revenue"), value: formatUsd(kpis.revenue), icon: CircleDollarSign },
-    { label: t("expenses"), value: formatUsd(kpis.expenses), icon: TrendingDown },
+    { label: t("revenue"), value: formatUsd(kpis.revenue), icon: CircleDollarSign, tone: "brand" as const },
+    { label: t("expenses"), value: formatUsd(kpis.expenses), icon: TrendingDown, tone: "neutral" as const },
     {
       label: t("netProfit"),
       value: formatUsd(kpis.netProfit),
       icon: TrendingUp,
       negative: kpis.netProfit < 0,
+      tone: kpis.netProfit < 0 ? ("bad" as const) : ("good" as const),
     },
-    { label: t("netMargin"), value: formatPct(kpis.margin), icon: Percent, negative: kpis.margin < 0 },
+    {
+      label: t("netMargin"),
+      value: formatPct(kpis.margin),
+      icon: Percent,
+      negative: kpis.margin < 0,
+      tone: kpis.margin < 0 ? ("bad" as const) : kpis.margin < 10 ? ("warn" as const) : ("good" as const),
+      // Micro-indicador: barra da margem até 30% (acima disso enche)
+      meter: Math.max(0, Math.min(1, kpis.margin / 30)),
+    },
     {
       label: t("cpm"),
       value: kpis.cpm === null ? "—" : `${formatRate(kpis.cpm)}${tc("perMile")}`,
       hint: kpis.cpm === null ? t("cpmNoMiles") : t("cpmHint", { miles: formatMiles(kpis.miles) }),
       icon: Gauge,
+      tone: "neutral" as const,
     },
   ];
+  const TONE = {
+    brand: "bg-primary/10 text-primary",
+    neutral: "bg-muted text-muted-foreground",
+    good: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+    warn: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    bad: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
+  } as const;
 
   return (
     <>
@@ -77,13 +94,21 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {tiles.map((k, i) => (
           <Card key={k.label} className={cn("gap-1 py-4", i === 4 && "col-span-2 lg:col-span-1")}>
-            <CardContent className="grid gap-1 px-4">
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <k.icon className="size-3.5" />
-                {k.label}
-              </p>
-              <p className={cn("text-xl font-semibold tabular-nums sm:text-2xl", k.negative && "text-status-critical")}>{k.value}</p>
-              {k.hint && <p className="text-xs text-muted-foreground">{k.hint}</p>}
+            <CardContent className="grid gap-2 px-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="kpi-label truncate text-[11px]">{k.label}</p>
+                <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg", TONE[k.tone])}>
+                  <k.icon className="size-3.5" />
+                </span>
+              </div>
+              <p className={cn("text-2xl font-bold tracking-tight tabular-nums", k.negative && "text-status-critical")}>{k.value}</p>
+              {"meter" in k && k.meter !== undefined ? (
+                <div className="h-1 overflow-hidden rounded-full bg-muted">
+                  <div className={cn("h-full rounded-full", k.negative ? "bg-rose-500" : k.tone === "warn" ? "bg-amber-500" : "bg-emerald-500")} style={{ width: `${Math.round(k.meter * 100)}%` }} />
+                </div>
+              ) : (
+                k.hint && <p className="text-xs text-muted-foreground">{k.hint}</p>
+              )}
             </CardContent>
           </Card>
         ))}

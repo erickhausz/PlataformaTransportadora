@@ -55,7 +55,9 @@
     "customers": "Customers",
     "planner": "Weekly planner",
     "reconciliation": "Reconciliation",
-    "settlements": "Driver settlements"
+    "settlements": "Driver settlements",
+    "operations": "Operations",
+    "fleetAndSetup": "Fleet & setup"
   },
   "header": {
     "theme": "Theme",
@@ -64,7 +66,10 @@
     "system": "System",
     "language": "Language",
     "menu": "Menu",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "details": "Details",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar"
   },
   "auth": {
     "signIn": "Sign in",
@@ -357,7 +362,13 @@
     "returnEmptyOff": "One-way only",
     "returnEmptyHint": "Empty trip from delivery back to {to}. Added to empty miles, fuel and days.",
     "dieselRegion": "Diesel region (EIA)",
-    "dieselEdited": "edited"
+    "dieselEdited": "edited",
+    "decision": {
+      "go": "GO — Profitable load",
+      "caution": "CAUTION — Thin margin",
+      "noGo": "NO-GO — Loss or below target",
+      "waiting": "Fill in miles, rate and diesel"
+    }
   },
   "routes": {
     "title": "Loads",
@@ -989,9 +1000,9 @@
     "checkInFirst": "Check in first.",
     "odometerLower": "Odometer is lower than the last reading. Check the number.",
     "tabs": {
-      "route": "Load",
+      "route": "Route",
       "expenses": "Expenses",
-      "inspection": "DVIR",
+      "inspection": "DOT Inspection",
       "documents": "Documents"
     },
     "install": {
@@ -1183,7 +1194,8 @@
         "osd_notes": "Describe the overage, shortage or damage.",
         "storage_not_configured": "File storage isn't configured. Tell the office.",
         "unauthorized": "Your session expired. Sign in again."
-      }
+      },
+      "successTitle": "Delivery complete"
     }
   },
   "vehicleDocs": {
@@ -1289,7 +1301,9 @@
       "resolvePlaceholder": "What was done (e.g. replaced tire at TA Amarillo)",
       "resolved": "Defect marked as fixed",
       "resolve": "Mark fixed"
-    }
+    },
+    "validateTitle": "AI-extracted data — validate",
+    "inbox": "Inbox · {count} pending"
   },
   "routeProof": {
     "title": "Driver app",
@@ -1432,5 +1446,14 @@
     "history": "Closed settlements",
     "historyEmpty": "No settlements yet.",
     "number": "#"
+  },
+  "pipeline": {
+    "RATE_CON": "Rate Con",
+    "BOL": "BOL",
+    "POD": "Signed POD",
+    "INVOICE": "Invoice",
+    "PAID": "Paid",
+    "progress": "{done} of {total} steps done",
+    "title": "Load lifecycle"
   }
 }

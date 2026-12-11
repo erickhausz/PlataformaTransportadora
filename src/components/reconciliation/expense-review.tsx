@@ -43,9 +43,10 @@ function ReceiptPane({ expense }: { expense: ReviewExpense }) {
 
   const current = url?.id === expense.id ? url.url : null;
   return (
-    <Card className="gap-0 overflow-hidden py-0">
+    <Card className="relative gap-0 overflow-hidden py-0">
+      {/* Controles flutuantes sobre o documento */}
       {!isPdf && (
-        <div className="flex items-center justify-end gap-1 border-b px-2 py-1.5">
+        <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full border bg-popover/95 px-2 py-1 shadow-lg backdrop-blur">
           <Button size="icon-sm" variant="ghost" onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} aria-label={t("zoomOut")}>
             <ZoomOut />
           </Button>
@@ -58,7 +59,7 @@ function ReceiptPane({ expense }: { expense: ReviewExpense }) {
           </Button>
         </div>
       )}
-      <div className="flex h-[65svh] items-center justify-center overflow-auto bg-muted/40">
+      <div className="flex h-[70svh] items-center justify-center overflow-auto bg-muted/40 p-4">
         {failed === expense.id ? (
           <p className="text-sm text-muted-foreground">{t("receiptError")}</p>
         ) : !current ? (
@@ -130,8 +131,20 @@ function ReviewForm({ expense, trucks, canWrite, onDone }: { expense: ReviewExpe
     });
 
   return (
-    <Card className="gap-3 py-4">
+    <Card
+      className="gap-3 py-4 lg:sticky lg:top-20"
+      onKeyDown={(e) => {
+        // ⌘/Ctrl + Enter aprova sem tirar a mão do teclado
+        if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && canWrite && !pending && Number(f.amount) > 0 && f.date) {
+          e.preventDefault();
+          approve();
+        }
+      }}
+    >
       <CardContent className="grid gap-3 px-4">
+        <p className="kpi-label flex items-center gap-1.5">
+          <Sparkles className="size-3.5 text-primary" /> {t("validateTitle")}
+        </p>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-semibold">{expense.driverName}</span>
           {expense.truckUnit && <Badge variant="outline">{expense.truckUnit}</Badge>}
@@ -216,8 +229,9 @@ function ReviewForm({ expense, trucks, canWrite, onDone }: { expense: ReviewExpe
         </div>
         {canWrite ? (
           <>
-            <Button className="h-11" disabled={pending || !(Number(f.amount) > 0) || !f.date} onClick={approve}>
+            <Button className="h-11 bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600" disabled={pending || !(Number(f.amount) > 0) || !f.date} onClick={approve}>
               {pending ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} {t("approve")}
+              <kbd className="ml-auto hidden rounded border border-white/30 px-1.5 text-[10px] font-medium sm:inline">⌘↵</kbd>
             </Button>
             <div className="flex gap-2">
               <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("reasonPlaceholder")} />
@@ -241,6 +255,21 @@ export function ExpenseReview({ pending, recent, trucks, canWrite }: { pending: 
   const selected = pending.find((e) => e.id === selectedId) ?? pending[0] ?? null;
   const when = (iso: string) => new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
+  // Atalhos da caixa de entrada: j/↓ próximo, k/↑ anterior (fora de campos de texto)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      const idx = pending.findIndex((x) => x.id === (selectedId ?? pending[0]?.id));
+      if (e.key === "j" || e.key === "ArrowDown") setSelectedId(pending[Math.min(pending.length - 1, idx + 1)]?.id ?? null);
+      else if (e.key === "k" || e.key === "ArrowUp") setSelectedId(pending[Math.max(0, idx - 1)]?.id ?? null);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pending, selectedId]);
+
   if (!selected) {
     return (
       <div className="grid gap-4">
@@ -256,23 +285,31 @@ export function ExpenseReview({ pending, recent, trucks, canWrite }: { pending: 
 
   return (
     <div className="grid gap-4">
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {pending.map((e) => (
-          <button
-            key={e.id}
-            type="button"
-            onClick={() => setSelectedId(e.id)}
-            className={cn("grid min-w-44 gap-0.5 rounded-lg border px-3 py-2 text-left text-sm", e.id === selected.id ? "border-primary ring-2 ring-primary/30" : "bg-card")}
-          >
-            <span className="truncate font-medium">{e.vendor ?? t("unknownVendor")}</span>
-            <span className="text-xs text-muted-foreground">
-              {e.driverName} · {when(e.createdAt)}
-            </span>
-            <span className="font-semibold tabular-nums">{e.amount !== null ? formatUsd(e.amount) : "—"}</span>
-          </button>
-        ))}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)_380px] lg:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+        {/* Caixa de entrada: recibos pendentes (j/k ou ↑/↓ navegam) */}
+        <aside className="flex gap-2 overflow-x-auto pb-1 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-20 xl:max-h-[calc(100svh-7rem)] xl:flex-col xl:overflow-y-auto xl:pb-0">
+          <p className="kpi-label hidden px-1 xl:block">{t("inbox", { count: pending.length })}</p>
+          {pending.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              onClick={() => setSelectedId(e.id)}
+              aria-current={e.id === selected.id ? "true" : undefined}
+              className={cn(
+                "grid min-w-44 shrink-0 gap-0.5 rounded-lg border px-3 py-2 text-left text-sm transition-colors",
+                e.id === selected.id ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "bg-card hover:bg-muted/60",
+              )}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className="truncate font-medium">{e.vendor ?? t("unknownVendor")}</span>
+                <span className="font-semibold tabular-nums">{e.amount !== null ? formatUsd(e.amount) : "—"}</span>
+              </span>
+              <span className="truncate text-xs text-muted-foreground">
+                {e.driverName} · {when(e.createdAt)}
+              </span>
+            </button>
+          ))}
+        </aside>
         <ReceiptPane expense={selected} />
         <ReviewForm
           key={selected.id}
