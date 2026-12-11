@@ -12,19 +12,23 @@ import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/shared/page-header";
 import { FinanceFilters } from "@/components/finance/finance-filters";
 import { CategoryDonut, MonthlyChart, TruckRankingChart } from "@/components/charts/dashboard-charts";
+import { ComplianceBanner } from "@/components/compliance/compliance-banner";
+import { listComplianceAlerts } from "@/server/queries/compliance";
+import { can } from "@/lib/permissions";
 
 export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   const user = await requirePermission("finance:read");
   const filter = parseFinanceFilter(await searchParams);
-  const [t, tc, tm, maint, data, trucks] = await Promise.all([
+  const [t, tc, tm, maint, data, trucks, compliance] = await Promise.all([
     getTranslations("dashboard"),
     getTranslations("common"),
     getTranslations("maintenance"),
     getMaintenanceAlertCount(user.companyId),
     getDashboard(user.companyId, filter),
     db.truck.findMany({ where: { companyId: user.companyId }, select: { id: true, unitNumber: true }, orderBy: { unitNumber: "asc" } }),
+    listComplianceAlerts(user.companyId),
   ]);
   const { kpis } = data;
 
@@ -66,6 +70,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   return (
     <>
       <PageHeader title={t("title")} description={t("subtitle")} />
+      <ComplianceBanner items={compliance} canWrite={can(user.role, "fleet:write")} />
       <FinanceFilters
         trucks={trucks}
         period={filter.period}

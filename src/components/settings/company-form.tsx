@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { CompanyLogo } from "./company-logo";
+import { AUTO_APPROVE_CATEGORIES } from "@/lib/finance/auto-approve";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field, FormSection, NumberInput } from "@/components/forms/field";
 import { useFormAction } from "@/components/forms/use-form-action";
@@ -37,12 +38,16 @@ export interface CompanySettingsDTO {
   remitToName: string | null;
   remitToAddress: string | null;
   paymentInstructions: string | null;
+  autoApproveSmallExpenses: boolean;
+  autoApproveMaxAmount: number;
+  autoApproveCategories: string[];
 }
 
 export function CompanyForm({ company }: { company: CompanySettingsDTO }) {
   const t = useTranslations("settings");
   const tc = useTranslations("common");
   const te = useTranslations("enums.allocation");
+  const tCat = useTranslations("enums.category");
   const { formAction, pending, fieldError } = useFormAction(saveCompanySettings);
 
   return (
@@ -106,6 +111,32 @@ export function CompanyForm({ company }: { company: CompanySettingsDTO }) {
           <Field name="paymentInstructions" label={t("billing.instructions")} hint={t("billing.instructionsHint")} className="sm:col-span-2">
             <Textarea id="paymentInstructions" name="paymentInstructions" rows={3} defaultValue={company.paymentInstructions ?? ""} />
           </Field>
+        </div>
+      </FormSection>
+
+      <FormSection title={t("fastTrack.title")} description={t("fastTrack.hint")}>
+        <div className="flex items-center gap-3">
+          <Switch id="autoApproveSmallExpenses" name="autoApproveSmallExpenses" defaultChecked={company.autoApproveSmallExpenses} />
+          <label htmlFor="autoApproveSmallExpenses" className="text-sm font-medium">
+            {t("fastTrack.enable")}
+          </label>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
+          <Field name="autoApproveMaxAmount" label={t("fastTrack.maxAmount")} error={fieldError("autoApproveMaxAmount")}>
+            <NumberInput id="autoApproveMaxAmount" name="autoApproveMaxAmount" prefix="$" defaultValue={company.autoApproveMaxAmount} />
+          </Field>
+          <fieldset className="grid gap-2">
+            <legend className="mb-1 text-sm font-medium">{t("fastTrack.categories")}</legend>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {AUTO_APPROVE_CATEGORIES.map((c) => (
+                <label key={c} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="autoApproveCategories" value={c} defaultChecked={company.autoApproveCategories.includes(c)} className="size-4 accent-primary" />
+                  {tCat(c)}
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">{t("fastTrack.neverHint")}</p>
+          </fieldset>
         </div>
       </FormSection>
 

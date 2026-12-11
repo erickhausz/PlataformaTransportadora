@@ -28,6 +28,7 @@ import { LocationAutocomplete } from "@/components/geo/LocationAutocomplete";
 import { RouteMapCard } from "@/components/geo/route-map-card";
 import { useRouteLegs } from "@/components/geo/use-route-legs";
 import { RateConImport, type RateConApplied } from "./rate-con-import";
+import { BLOCKING_DRIVER_FIELDS, DRIVER_EXPIRY_FIELDS, complianceLevel, daysUntil } from "@/lib/compliance";
 
 type Company = CompanyParams & {
   avgMilesPerDay: number;
@@ -46,6 +47,8 @@ interface Props {
   lanes: LaneDTO[];
   initialLaneId?: string | null;
   initialDate?: string | null;
+  /** Caminhão vindo do quadro de despacho ("Cotar / Atribuir carga"). */
+  initialTruckId?: string | null;
 }
 
 const LOAD_COSTS = ["tolls", "portFees", "lumperFees", "detentionLayover", "escortPermits", "otherCosts"] as const;
@@ -108,7 +111,7 @@ const DECISION: Record<Viability, { key: "go" | "caution" | "noGo"; banner: stri
 const point = (label: string, city: string, state: string, c: { lat: number; lon: number } | null): LocationValue | null =>
   c ? { label, city, state, lat: c.lat, lon: c.lon } : null;
 
-export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices, canSave, customers, lanes, initialLaneId, initialDate }: Props) {
+export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices, canSave, customers, lanes, initialLaneId, initialDate, initialTruckId }: Props) {
   const t = useTranslations("analyzer");
   const tc = useTranslations("common");
   const tv = useTranslations("enums.viability");
@@ -121,7 +124,12 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
   const driverForTruck = (truckId: string) => drivers.find((d) => d.defaultTruckId === truckId)?.id ?? NONE;
   // Rota fixa vinda do planejador (?lane=): pré-preenche trajeto, frete, custos e equipamento
   const initLane = lanes.find((l) => l.id === initialLaneId) ?? null;
-  const initTruck = initLane?.defaultTruckId && trucks.some((x) => x.id === initLane.defaultTruckId) ? initLane.defaultTruckId : trucks[0].id;
+  const initTruck =
+    initialTruckId && trucks.some((x) => x.id === initialTruckId)
+      ? initialTruckId
+      : initLane?.defaultTruckId && trucks.some((x) => x.id === initLane.defaultTruckId)
+        ? initLane.defaultTruckId
+        : trucks[0].id;
   const [truckId, setTruckId] = useState(initTruck);
   const [trailerId, setTrailerId] = useState<string>(initLane?.defaultTrailerId ?? NONE);
   const [driverId, setDriverId] = useState<string>(() => initLane?.defaultDriverId ?? driverForTruck(initTruck));
@@ -238,6 +246,16 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
   const trailer = trailers.find((x) => x.id === trailerId) ?? null;
   const driver = drivers.find((x) => x.id === driverId) ?? null;
   const isReefer = !!trailer?.reeferGallonsPerHour;
+  // Documentos do motorista escolhido: CDL/exame médico vencido impede a escala (49 CFR 391)
+  const driverAlerts = driver
+    ? DRIVER_EXPIRY_FIELDS.flatMap((field) => {
+        const date = driver[field];
+        const level = complianceLevel(date);
+        if (level !== "CRITICAL" && level !== "WARNING") return [];
+        const days = daysUntil(date!);
+        return [{ field, days, blocking: BLOCKING_DRIVER_FIELDS.has(field) && days < 0 }];
+      })
+    : [];
 
   const loadedMiles = n(loadedField.value);
   const returnMiles = returnEmpty ? (legs.returnEmpty?.miles ?? 0) : 0;
@@ -282,6 +300,23 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
   );
 
   const ready = loadedMiles > 0 && n(miles.gross) > 0 && n(miles.diesel) > 0;
+  // Orçamento: dá para saber o custo antes de ter o valor do frete
+  const canQuote = loadedMiles > 0 && n(miles.diesel) > 0 && Number.isFinite(result.breakEvenRate);
+  // Fatia do frete que vira custo proporcional (dispatch, factoring e motorista por % do bruto)
+  const pctOfGross = (n(fees.dispatch) + n(fees.factoring) + (driver?.payModel === "PERCENT_OF_GROSS" ? (driver.payPercentOfGross ?? 0) : 0)) / 100;
+  /** Frete que entrega a margem pedida: custos fixos da viagem ÷ (1 − % do bruto − margem). */
+  const rateForMargin = (marginPct: number) => {
+    const base = result.breakEvenRate * (1 - pctOfGross);
+    const denom = 1 - pctOfGross - marginPct / 100;
+    return denom > 0 ? Math.ceil(base / denom / 5) * 5 : null;
+  };
+  const quotes = canQuote
+    ? [
+        { key: "breakEven" as const, rate: Math.ceil(result.breakEvenRate), tone: "text-rose-600 dark:text-rose-400" },
+        { key: "minimum" as const, rate: rateForMargin(company.yellowMarginPct), margin: company.yellowMarginPct, tone: "text-amber-600 dark:text-amber-400" },
+        { key: "target" as const, rate: rateForMargin(company.greenMarginPct), margin: company.greenMarginPct, tone: "text-emerald-600 dark:text-emerald-400" },
+      ]
+    : [];
   const canSubmit = ready && !!pickup && !!delivery;
 
   const submit = (book: boolean, mode?: "PLANNED") => {
@@ -447,6 +482,22 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
                 </SelectContent>
               </Select>
             </Field>
+            {driverAlerts.length > 0 && (
+              <div
+                className={cn(
+                  "flex items-start gap-2 rounded-lg border px-3 py-2 text-sm sm:col-span-3",
+                  driverAlerts.some((a) => a.blocking) ? "border-rose-500/40 bg-rose-500/10" : "border-amber-500/40 bg-amber-500/10",
+                )}
+              >
+                <TriangleAlert className={cn("mt-0.5 size-4 shrink-0", driverAlerts.some((a) => a.blocking) ? "text-rose-600" : "text-amber-600")} />
+                <span>
+                  <strong>{driverAlerts.some((a) => a.blocking) ? tAll("compliance.driverBlocked") : tAll("compliance.driverWarning")}</strong>{" "}
+                  {driverAlerts
+                    .map((a) => `${tAll(`compliance.fields.${a.field}` as never)} (${a.days < 0 ? tAll("compliance.expiredAgo", { days: -a.days }) : tAll("compliance.inDays", { days: a.days })})`)
+                    .join(" · ")}
+                </span>
+              </div>
+            )}
             <p className="flex items-start gap-1.5 text-xs text-muted-foreground sm:col-span-3">
               <Info className="mt-px size-3.5 shrink-0" />
               {t("pulledFrom", {
@@ -737,6 +788,51 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
 
       {/* ─── Resultados ─── */}
       <div className="grid gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto lg:pr-1">
+        {/* Quanto cobrar: custo da viagem e frete sugerido por margem (orçamento) */}
+        {canQuote && (
+          <Card size="sm" className="border-primary/30">
+            <CardContent className="grid gap-3">
+              <div className="flex items-end justify-between gap-3">
+                <div>
+                  <p className="kpi-label text-[10px]">{t("quote.tripCost")}</p>
+                  <p className="text-2xl font-bold tracking-tight tabular-nums">{formatUsd(result.breakEvenRate * (1 - pctOfGross))}</p>
+                </div>
+                <div className="text-right">
+                  <p className="kpi-label text-[10px]">{t("quote.costPerMile")}</p>
+                  <p className="font-semibold tabular-nums">
+                    {formatRate((result.breakEvenRate * (1 - pctOfGross)) / Math.max(result.totalMiles, 1))}
+                    {tc("perMile")}
+                  </p>
+                </div>
+              </div>
+              <div className="grid gap-1.5">
+                <p className="kpi-label text-[10px]">{t("quote.howMuch")}</p>
+                {quotes.map((q) =>
+                  q.rate === null ? null : (
+                    <div key={q.key} className="flex items-center gap-2 rounded-lg border px-3 py-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium">
+                          {t(`quote.${q.key}`)}
+                          {"margin" in q && <span className="ml-1 text-xs text-muted-foreground">({formatPct(q.margin!)})</span>}
+                        </p>
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          {formatRate(q.rate / Math.max(loadedMiles, 1))}
+                          {tc("perMile")} {t("quote.loaded")}
+                        </p>
+                      </div>
+                      <span className={cn("text-lg font-bold tabular-nums", q.tone)}>{formatUsd(q.rate)}</span>
+                      <Button type="button" size="sm" variant="outline" onClick={() => setMiles((m) => ({ ...m, gross: String(q.rate) }))}>
+                        {t("quote.use")}
+                      </Button>
+                    </div>
+                  ),
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">{t("quote.hint")}</p>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Semáforo de decisão: GO / ATENÇÃO / NO-GO em destaque */}
         <div className={cn("overflow-hidden rounded-xl border shadow-xs", !ready && "border-dashed")}>
           <div className={cn("flex items-center gap-3 px-5 py-4", ready ? `${decision.banner} ${decision.text}` : "bg-muted text-muted-foreground")}>

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { TRAILER_EXPIRY_FIELDS } from "@/lib/compliance";
+import { ExpiryFields } from "@/components/compliance/expiry-fields";
 import { Loader2 } from "lucide-react";
 import { saveTrailer } from "@/server/actions/fleet";
 import type { TrailerDTO } from "@/server/queries/fleet";
@@ -20,6 +22,7 @@ export function TrailerForm({ trailer }: { trailer?: TrailerDTO }) {
   const tc = useTranslations("common");
   const tt = useTranslations("enums.trailerType");
   const ts = useTranslations("enums.assetStatus");
+  const tco = useTranslations("compliance");
   const [type, setType] = useState<string>(trailer?.type ?? "DRY_VAN");
   const { formAction, pending, fieldError } = useFormAction(saveTrailer, { redirectTo: "/fleet/trailers" });
 
@@ -93,6 +96,10 @@ export function TrailerForm({ trailer }: { trailer?: TrailerDTO }) {
           )}
         </div>
       </FormSection>
+      <FormSection title={tco("sectionTitle")} description={tco("sectionHint")}>
+        <ExpiryFields fields={TRAILER_EXPIRY_FIELDS} values={trailer ?? {}} />
+      </FormSection>
+
       <FormSection title={tc("notes")}>
         <Textarea name="notes" defaultValue={trailer?.notes ?? ""} rows={3} />
       </FormSection>

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { DRIVER_EXPIRY_FIELDS } from "@/lib/compliance";
+import { ExpiryFields } from "@/components/compliance/expiry-fields";
 import { Loader2 } from "lucide-react";
 import { saveDriver } from "@/server/actions/fleet";
 import type { DriverDTO } from "@/server/queries/fleet";
@@ -21,6 +23,7 @@ export function DriverForm({ driver, trucks }: { driver?: DriverDTO; trucks: { i
   const t = useTranslations("drivers");
   const tc = useTranslations("common");
   const te = useTranslations("enums");
+  const tco = useTranslations("compliance");
   const [payModel, setPayModel] = useState<PayModel>(driver?.payModel ?? "PER_MILE");
   const [active, setActive] = useState(driver?.active ?? true);
   const { formAction, pending, fieldError } = useFormAction(saveDriver, { redirectTo: "/fleet/drivers" });
@@ -86,13 +89,11 @@ export function DriverForm({ driver, trucks }: { driver?: DriverDTO; trucks: { i
           <Field name="cdlState" label={t("cdlState")} error={fieldError("cdlState")}>
             <Input id="cdlState" name="cdlState" defaultValue={driver?.cdlState ?? ""} maxLength={2} className="uppercase" />
           </Field>
-          <Field name="cdlExpiresAt" label={t("cdlExpiresAt")}>
-            <Input id="cdlExpiresAt" name="cdlExpiresAt" type="date" defaultValue={driver?.cdlExpiresAt ?? ""} />
-          </Field>
-          <Field name="medicalExpiresAt" label={t("medicalExpiresAt")}>
-            <Input id="medicalExpiresAt" name="medicalExpiresAt" type="date" defaultValue={driver?.medicalExpiresAt ?? ""} />
-          </Field>
         </div>
+      </FormSection>
+
+      <FormSection title={tco("sectionTitle")} description={tco("driverHint")}>
+        <ExpiryFields fields={DRIVER_EXPIRY_FIELDS} values={driver ?? {}} />
       </FormSection>
 
       <FormSection title={t("compensation")}>

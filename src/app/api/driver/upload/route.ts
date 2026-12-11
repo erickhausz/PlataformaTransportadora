@@ -5,7 +5,8 @@ import { Prisma } from "@/generated/prisma/client";
 import { getDriverSession } from "@/server/driver/session";
 import { getDriverContext } from "@/server/driver/queries";
 import { ACCEPTED_MIME, StorageNotConfiguredError, uploadDocument, uploadReceipt } from "@/server/receipts/storage";
-import { scanReceipt, scannerEnabled } from "@/server/receipts/scanner";
+import { scanReceipt, scannerEnabled, type ReceiptScan } from "@/server/receipts/scanner";
+import { NEVER_AUTO_APPROVE } from "@/lib/finance/auto-approve";
 
 export const maxDuration = 60;
 
@@ -70,6 +71,68 @@ export async function POST(request: NextRequest) {
         console.error("[driver/receipt scan]", (e as Error).message);
       }
     }
+    // Fast-track: gasto pequeno no cartão da empresa, lido com clareza, de categoria liberada
+    const company = await db.company.findUniqueOrThrow({
+      where: { id: driver.companyId },
+      select: { autoApproveSmallExpenses: true, autoApproveMaxAmount: true, autoApproveCategories: true },
+    });
+    if (fastTrackEligible(scan, paidBy, company)) {
+      const s = scan!;
+      const date = new Date(`${s.date}T00:00:00Z`);
+      const expense = await db.$transaction(async (tx) => {
+        const t = await tx.transaction.create({
+          data: {
+            companyId: driver.companyId,
+            type: "EXPENSE",
+            category: s.category,
+            status: "CONFIRMED",
+            date,
+            dueDate: date,
+            paidAt: date,
+            amount: s.totalAmount!,
+            description: [s.vendor, s.summary].filter(Boolean).join(" · ") || s.category,
+            vendor: s.vendor,
+            channel: "CARD",
+            truckId: ctx.truck?.id ?? null,
+            driverId: driver.id,
+            routeId: ctx.route?.id ?? null,
+            receiptPath: path,
+            receiptName: name,
+            receiptMime: mime,
+            receiptScan: s,
+            autoApproved: true,
+          },
+        });
+        return tx.driverExpense.create({
+          data: {
+            companyId: driver.companyId,
+            driverId: driver.id,
+            truckId: ctx.truck?.id ?? null,
+            routeId: ctx.route?.id ?? null,
+            status: "APPROVED",
+            paidBy,
+            note,
+            receiptPath: path,
+            receiptName: name,
+            receiptMime: mime,
+            scan: s,
+            amount: s.totalAmount,
+            date,
+            vendor: s.vendor,
+            category: s.category,
+            state: s.state,
+            reviewedAt: new Date(),
+            transactionId: t.id,
+            autoApproved: true,
+          },
+        });
+      });
+      revalidatePath("/driver/expenses");
+      revalidatePath("/reconciliation");
+      revalidatePath("/finance", "layout");
+      return NextResponse.json({ id: expense.id, scan, autoApproved: true });
+    }
+
     const expense = await db.driverExpense.create({
       data: {
         companyId: driver.companyId,
@@ -99,4 +162,21 @@ export async function POST(request: NextRequest) {
     console.error("[driver/upload]", (e as Error).message);
     return NextResponse.json({ error: "upload_failed" }, { status: 502 });
   }
+}
+
+/**
+ * Regras do fast-track (todas obrigatórias):
+ * 1. auto-aprovação ligada na empresa; 2. pago no cartão da empresa (reembolso ao motorista
+ * sempre passa por gente); 3. a IA leu valor e data com confiança alta; 4. categoria liberada
+ * e fora das que sempre exigem revisão (diesel/IFTA, oficina, pneus); 5. valor até o limite.
+ */
+function fastTrackEligible(
+  scan: ReceiptScan | null,
+  paidBy: "DRIVER" | "COMPANY_CARD",
+  company: { autoApproveSmallExpenses: boolean; autoApproveMaxAmount: Prisma.Decimal; autoApproveCategories: string[] },
+) {
+  if (!company.autoApproveSmallExpenses || paidBy !== "COMPANY_CARD" || !scan) return false;
+  if (!scan.totalAmount || !scan.date || (scan.confidence ?? 0) < 0.8) return false;
+  if (NEVER_AUTO_APPROVE.has(scan.category) || !company.autoApproveCategories.includes(scan.category)) return false;
+  return scan.totalAmount <= Number(company.autoApproveMaxAmount);
 }

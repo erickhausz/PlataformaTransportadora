@@ -57,7 +57,8 @@
     "reconciliation": "Conciliação",
     "settlements": "Acertos de motoristas",
     "operations": "Operação",
-    "fleetAndSetup": "Frota & cadastros"
+    "fleetAndSetup": "Frota & cadastros",
+    "dispatch": "Quadro de despacho"
   },
   "header": {
     "theme": "Tema",
@@ -368,6 +369,17 @@
       "caution": "ATENÇÃO — Margem apertada",
       "noGo": "NO-GO — Prejuízo ou abaixo da meta",
       "waiting": "Preencha milhas, frete e diesel"
+    },
+    "quote": {
+      "tripCost": "Custo desta viagem",
+      "costPerMile": "Custo por milha",
+      "howMuch": "Quanto cobrar",
+      "breakEven": "Empate (sem lucro)",
+      "minimum": "Mínimo aceitável",
+      "target": "Meta",
+      "loaded": "carregada",
+      "use": "Usar",
+      "hint": "Custo da viagem = diesel, motorista, manutenção, custos fixos e custos da carga. Os valores sugeridos também cobrem as taxas em % (dispatch, factoring, motorista por %). As metas vêm de Configurações."
     }
   },
   "routes": {
@@ -503,7 +515,9 @@
     "cardCycleHint": "Fecha no dia {closing} e vence no dia {due}. O vencimento acompanha a fatura.",
     "cardNone": "Não é cartão de crédito (débito / avulso)",
     "viewReceipt": "Ver comprovante",
-    "exportIfta": "Relatório IFTA / IRS"
+    "exportIfta": "Relatório IFTA / IRS",
+    "autoApproved": "Auto-aprovado",
+    "autoApprovedHint": "Aprovado pela regra de fast-track (cartão da empresa, valor pequeno, leitura da IA com alta confiança)"
   },
   "incomeStatement": {
     "title": "DRE / Balancete",
@@ -603,6 +617,14 @@
       "uploadLogo": "Enviar logo",
       "logoHint": "PNG ou JPEG, até 2 MB. Sem logo, usa o da marca.",
       "logoSaved": "Logo atualizado"
+    },
+    "fastTrack": {
+      "title": "Regras de auto-aprovação (Conciliação)",
+      "hint": "Recibos pequenos no cartão da empresa, lidos com clareza pela IA, pulam a fila e entram direto no financeiro com o selo \"Auto-aprovado\". Gastos pagos do bolso (reembolso) sempre vão para revisão.",
+      "enable": "Ativar auto-aprovação de pequenos gastos",
+      "maxAmount": "Valor máximo",
+      "categories": "Categorias permitidas",
+      "neverHint": "Diesel (IFTA), oficina/manutenção e pneus sempre passam por revisão. Estacionamento entra em \"Outras despesas\"."
     }
   },
   "validation": {
@@ -1098,7 +1120,8 @@
       "sent": "Meus recibos",
       "noneSent": "Nenhum recibo enviado ainda.",
       "receipt": "Recibo",
-      "reason": "Motivo: {reason}"
+      "reason": "Motivo: {reason}",
+      "receiptAutoApproved": "Recibo aprovado automaticamente ✓"
     },
     "dvir": {
       "sentWithDefects": "Inspeção enviada — o escritório recebeu alerta de manutenção.",
@@ -1303,7 +1326,8 @@
       "resolve": "Marcar resolvido"
     },
     "validateTitle": "Dados lidos pela IA — valide",
-    "inbox": "Caixa de entrada · {count} pendentes"
+    "inbox": "Caixa de entrada · {count} pendentes",
+    "autoApproved": "Auto-aprovado"
   },
   "routeProof": {
     "title": "App do motorista",
@@ -1455,5 +1479,138 @@
     "PAID": "Pago",
     "progress": "{done} de {total} etapas concluídas",
     "title": "Ciclo da carga"
+  },
+  "compliance": {
+    "allClear": "Compliance DOT: tudo válido pelos próximos 30 dias.",
+    "title": "Compliance DOT / FMCSA",
+    "summary": "{critical, plural, =0 {} one {# crítico} other {# críticos}}{warning, plural, =0 {} one { · # vence em até 30 dias} other { · # vencem em até 30 dias}}",
+    "expiredAgo": "Vencido há {days, plural, one {# dia} other {# dias}}",
+    "today": "Vence hoje",
+    "inDays": "{days, plural, one {Em # dia} other {Em # dias}}",
+    "kind": {
+      "driver": "Motorista",
+      "truck": "Caminhão",
+      "trailer": "Trailer"
+    },
+    "fields": {
+      "cdlExpiresAt": "CDL",
+      "medicalExpiresAt": "Exame médico DOT",
+      "clearinghouseExpiresAt": "Consulta anual Clearinghouse",
+      "annualInspectionExpiresAt": "Inspeção anual DOT",
+      "irpExpiresAt": "Placa IRP / cab card",
+      "insuranceExpiresAt": "Apólice de seguro",
+      "iftaDecalExpiresAt": "Licença / adesivo IFTA"
+    },
+    "renew": "Renovar / atualizar data",
+    "renewed": "Data de vencimento atualizada",
+    "newDate": "Novo vencimento — {field}",
+    "newDateLabel": "Nova data de vencimento",
+    "showLess": "Mostrar menos",
+    "showAll": "Ver todos ({count})",
+    "missing": "Sem data",
+    "valid": "Válido",
+    "sectionTitle": "Compliance (DOT / FMCSA)",
+    "sectionHint": "Vencido ou em até 7 dias fica vermelho; de 8 a 30 dias, âmbar. Documento do porta-luvas com validade também conta.",
+    "driverHint": "Motorista com CDL ou exame médico vencido não pode ser escalado.",
+    "driverBlocked": "Motorista não pode ser escalado:",
+    "driverWarning": "Documentos do motorista vencendo:",
+    "driverAppTitle": "Status de validade",
+    "you": "Você"
+  },
+  "dispatch": {
+    "title": "Quadro de despacho",
+    "subtitle": "Todos os caminhões e cargas ativas de uma vez. Arraste um card (ou use o seletor) para atualizar o status.",
+    "search": "Buscar motorista, caminhão ou nº da carga",
+    "filter": "Filtro",
+    "filters": {
+      "all": "Todos",
+      "free": "Caminhões livres",
+      "late": "Atrasados"
+    },
+    "dragHint": "Arraste os cards entre as colunas para atualizar",
+    "cantMove": "Este card não pode ir para essa coluna.",
+    "moved": "Movido para {column}",
+    "columns": {
+      "AVAILABLE": "Disponível",
+      "TO_PICKUP": "Indo para coleta",
+      "IN_TRANSIT": "Em trânsito",
+      "DELIVERED": "Entregue · aguardando fatura",
+      "OUT_OF_SERVICE": "Fora de operação"
+    },
+    "empty": {
+      "AVAILABLE": "Nenhum caminhão livre",
+      "TO_PICKUP": "Nenhuma carga indo para coleta",
+      "IN_TRANSIT": "Nada na estrada",
+      "DELIVERED": "Tudo faturado",
+      "OUT_OF_SERVICE": "Frota toda rodando"
+    },
+    "moveTo": "Mover para",
+    "truckCompliance": "Documentos do caminhão vencendo",
+    "driverCompliance": "Documentos do motorista vencendo",
+    "driverBlocked": "CDL ou exame médico vencido",
+    "late": "Atrasado",
+    "noDriver": "Sem motorista",
+    "atPickup": "Na coleta agora",
+    "pickupOn": "Coleta {date}",
+    "eta": "Previsão {date}",
+    "needPod": "Aguardando POD",
+    "generateInvoice": "Gerar fatura",
+    "invoiced": "Fatura {number} gerada",
+    "idleAt": "{city} · parado há {hours} h",
+    "noHistory": "Sem entregas ainda",
+    "dvirDefect": "Defeito no DVIR: {note}",
+    "inShop": "Na oficina",
+    "quoteAssign": "Cotar / atribuir carga",
+    "docs": {
+      "RATE_CON": "Rate Con",
+      "BOL": "BOL",
+      "POD": "POD"
+    },
+    "resolveDefectsFirst": "Resolva o defeito do DVIR na Conciliação antes de devolver o caminhão à operação."
+  },
+  "track": {
+    "unavailableTitle": "Tracking link unavailable",
+    "unavailableBody": "This link was turned off or doesn't exist. Contact the carrier's dispatch for an update.",
+    "loadNumber": "Load / Reference #",
+    "pickup": "Pickup",
+    "delivery": "Delivery",
+    "stop": "Stop",
+    "timeline": "Shipment status",
+    "lastPosition": "Last known position",
+    "lastUpdate": "Last GPS update:",
+    "noPosition": "No GPS position shared yet — the location updates at each driver check-in.",
+    "completedTitle": "Delivered & Completed",
+    "completedBody": "Real-time location is no longer shared for this load.",
+    "downloadPod": "Download signed POD",
+    "footer": "Shared by {company}. Rates and internal details are never shown on this page.",
+    "status": {
+      "scheduled": "Scheduled",
+      "dispatched": "Dispatched",
+      "atPickup": "At pickup",
+      "inTransit": "In transit",
+      "atDelivery": "At delivery",
+      "delivered": "Delivered & Completed",
+      "cancelled": "Cancelled"
+    },
+    "steps": {
+      "dispatched": "Dispatched",
+      "atPickup": "At pickup",
+      "inTransit": "In transit",
+      "atDelivery": "At delivery",
+      "delivered": "Delivered"
+    }
+  },
+  "tracking": {
+    "copy": "Copiar link de rastreio (Broker)",
+    "copyShort": "Link de rastreio",
+    "copied": "Link copiado! Cole no e-mail para o broker.",
+    "copiedShort": "Link copiado!",
+    "disabledHint": "O link de rastreio está desligado. Ligue no menu ao lado do botão.",
+    "settings": "Configurações do link de rastreio",
+    "enabled": "Link público ativo",
+    "enabledHint": "Desligue para bloquear o link na hora.",
+    "showPod": "Broker pode baixar o POD assinado",
+    "showPodHint": "Aparece no link depois da entrega.",
+    "preview": "Abrir a visão do broker"
   }
 }

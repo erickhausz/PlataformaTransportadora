@@ -15,7 +15,7 @@ import { RouteAnalyzer } from "@/components/analyzer/route-analyzer";
 
 export const metadata = { title: "Route Analyzer" };
 
-export default async function AnalyzerPage({ searchParams }: { searchParams: Promise<{ lane?: string; date?: string }> }) {
+export default async function AnalyzerPage({ searchParams }: { searchParams: Promise<{ lane?: string; date?: string; truck?: string }> }) {
   const user = await requirePermission("routes:read");
   const sp = await searchParams;
   // Atualiza o diesel na EIA depois de responder (cache de 6 h): a tela abre com o último
@@ -49,7 +49,7 @@ export default async function AnalyzerPage({ searchParams }: { searchParams: Pro
         />
       ) : (
         <RouteAnalyzer
-          key={`${sp.lane ?? ""}-${sp.date ?? ""}`}
+          key={`${sp.lane ?? ""}-${sp.date ?? ""}-${sp.truck ?? ""}`}
           trucks={trucks}
           trailers={trailers}
           drivers={drivers}
@@ -59,6 +59,7 @@ export default async function AnalyzerPage({ searchParams }: { searchParams: Pro
           customers={customers.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name, factoringPct: c.defaultFactoringPct }))}
           lanes={lanes}
           initialLaneId={sp.lane ?? null}
+          initialTruckId={sp.truck ?? null}
           initialDate={sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : null}
         />
       )}

@@ -57,7 +57,8 @@
     "reconciliation": "Reconciliation",
     "settlements": "Driver settlements",
     "operations": "Operations",
-    "fleetAndSetup": "Fleet & setup"
+    "fleetAndSetup": "Fleet & setup",
+    "dispatch": "Dispatch board"
   },
   "header": {
     "theme": "Theme",
@@ -368,6 +369,17 @@
       "caution": "CAUTION — Thin margin",
       "noGo": "NO-GO — Loss or below target",
       "waiting": "Fill in miles, rate and diesel"
+    },
+    "quote": {
+      "tripCost": "Cost of this trip",
+      "costPerMile": "Cost per mile",
+      "howMuch": "How much to charge",
+      "breakEven": "Break-even (no profit)",
+      "minimum": "Minimum acceptable",
+      "target": "Target",
+      "loaded": "loaded",
+      "use": "Use",
+      "hint": "Trip cost = fuel, driver, maintenance, fixed costs and load costs. The suggested rates also cover the % fees (dispatch, factoring, % driver pay). Targets come from Settings."
     }
   },
   "routes": {
@@ -503,7 +515,9 @@
     "cardCycleHint": "Closes on day {closing}, due on day {due}. The due date follows the statement.",
     "cardNone": "Not a credit card (debit / one-off)",
     "viewReceipt": "View receipt",
-    "exportIfta": "IFTA / IRS report"
+    "exportIfta": "IFTA / IRS report",
+    "autoApproved": "Auto-approved",
+    "autoApprovedHint": "Approved by the fast-track rule (company card, small amount, AI read with high confidence)"
   },
   "incomeStatement": {
     "title": "Income Statement",
@@ -603,6 +617,14 @@
       "uploadLogo": "Upload logo",
       "logoHint": "PNG or JPEG, up to 2 MB. Without a logo the brand logo is used.",
       "logoSaved": "Logo updated"
+    },
+    "fastTrack": {
+      "title": "Auto-approval rules (Reconciliation)",
+      "hint": "Small company-card receipts read clearly by the AI skip the review queue and post straight to Finance, tagged \"Auto-approved\". Out-of-pocket (reimbursement) receipts always go to review.",
+      "enable": "Enable auto-approval of small expenses",
+      "maxAmount": "Max amount",
+      "categories": "Allowed categories",
+      "neverHint": "Fuel (IFTA), repairs & maintenance and tires always need human review. Parking falls under \"Other expense\"."
     }
   },
   "validation": {
@@ -1098,7 +1120,8 @@
       "sent": "My receipts",
       "noneSent": "No receipts sent yet.",
       "receipt": "Receipt",
-      "reason": "Reason: {reason}"
+      "reason": "Reason: {reason}",
+      "receiptAutoApproved": "Receipt approved automatically ✓"
     },
     "dvir": {
       "sentWithDefects": "Inspection sent — the office got a maintenance alert.",
@@ -1303,7 +1326,8 @@
       "resolve": "Mark fixed"
     },
     "validateTitle": "AI-extracted data — validate",
-    "inbox": "Inbox · {count} pending"
+    "inbox": "Inbox · {count} pending",
+    "autoApproved": "Auto-approved"
   },
   "routeProof": {
     "title": "Driver app",
@@ -1455,5 +1479,138 @@
     "PAID": "Paid",
     "progress": "{done} of {total} steps done",
     "title": "Load lifecycle"
+  },
+  "compliance": {
+    "allClear": "DOT compliance: everything valid for the next 30 days.",
+    "title": "DOT / FMCSA compliance",
+    "summary": "{critical, plural, =0 {} one {# critical} other {# critical}}{warning, plural, =0 {} one { · # due within 30 days} other { · # due within 30 days}}",
+    "expiredAgo": "Expired {days, plural, one {# day} other {# days}} ago",
+    "today": "Expires today",
+    "inDays": "{days, plural, one {In # day} other {In # days}}",
+    "kind": {
+      "driver": "Driver",
+      "truck": "Truck",
+      "trailer": "Trailer"
+    },
+    "fields": {
+      "cdlExpiresAt": "CDL",
+      "medicalExpiresAt": "DOT medical card",
+      "clearinghouseExpiresAt": "Clearinghouse annual query",
+      "annualInspectionExpiresAt": "Annual DOT inspection",
+      "irpExpiresAt": "IRP registration / cab card",
+      "insuranceExpiresAt": "Insurance policy",
+      "iftaDecalExpiresAt": "IFTA license / decals"
+    },
+    "renew": "Renew / update date",
+    "renewed": "Expiration date updated",
+    "newDate": "New expiration — {field}",
+    "newDateLabel": "New expiration date",
+    "showLess": "Show less",
+    "showAll": "Show all ({count})",
+    "missing": "Not set",
+    "valid": "Valid",
+    "sectionTitle": "Compliance (DOT / FMCSA)",
+    "sectionHint": "Expired or within 7 days shows red; 8–30 days amber. A glovebox document with an expiration date also counts.",
+    "driverHint": "A driver with an expired CDL or medical card can't be dispatched.",
+    "driverBlocked": "Driver can't be dispatched:",
+    "driverWarning": "Driver documents expiring:",
+    "driverAppTitle": "Expiration status",
+    "you": "You"
+  },
+  "dispatch": {
+    "title": "Dispatch board",
+    "subtitle": "Every truck and active load at a glance. Drag a card (or use its selector) to update the status.",
+    "search": "Search driver, truck or load #",
+    "filter": "Filter",
+    "filters": {
+      "all": "All",
+      "free": "Free trucks",
+      "late": "Late"
+    },
+    "dragHint": "Drag cards between columns to update",
+    "cantMove": "This card can't move to that column.",
+    "moved": "Moved to {column}",
+    "columns": {
+      "AVAILABLE": "Available",
+      "TO_PICKUP": "En route to pickup",
+      "IN_TRANSIT": "In transit",
+      "DELIVERED": "Delivered · pending invoice",
+      "OUT_OF_SERVICE": "Out of service"
+    },
+    "empty": {
+      "AVAILABLE": "No free trucks",
+      "TO_PICKUP": "No loads heading to pickup",
+      "IN_TRANSIT": "Nothing on the road",
+      "DELIVERED": "Everything invoiced",
+      "OUT_OF_SERVICE": "Whole fleet running"
+    },
+    "moveTo": "Move to",
+    "truckCompliance": "Truck documents expiring",
+    "driverCompliance": "Driver documents expiring",
+    "driverBlocked": "CDL or medical card expired",
+    "late": "Late",
+    "noDriver": "No driver",
+    "atPickup": "At pickup now",
+    "pickupOn": "Pickup {date}",
+    "eta": "ETA {date}",
+    "needPod": "Waiting for POD",
+    "generateInvoice": "Generate invoice",
+    "invoiced": "Invoice {number} generated",
+    "idleAt": "{city} · idle {hours} h",
+    "noHistory": "No deliveries yet",
+    "dvirDefect": "DVIR defect: {note}",
+    "inShop": "In the shop",
+    "quoteAssign": "Quote / assign load",
+    "docs": {
+      "RATE_CON": "Rate Con",
+      "BOL": "BOL",
+      "POD": "POD"
+    },
+    "resolveDefectsFirst": "Resolve the open DVIR defect in Reconciliation before putting the truck back in service."
+  },
+  "track": {
+    "unavailableTitle": "Tracking link unavailable",
+    "unavailableBody": "This link was turned off or doesn't exist. Contact the carrier's dispatch for an update.",
+    "loadNumber": "Load / Reference #",
+    "pickup": "Pickup",
+    "delivery": "Delivery",
+    "stop": "Stop",
+    "timeline": "Shipment status",
+    "lastPosition": "Last known position",
+    "lastUpdate": "Last GPS update:",
+    "noPosition": "No GPS position shared yet — the location updates at each driver check-in.",
+    "completedTitle": "Delivered & Completed",
+    "completedBody": "Real-time location is no longer shared for this load.",
+    "downloadPod": "Download signed POD",
+    "footer": "Shared by {company}. Rates and internal details are never shown on this page.",
+    "status": {
+      "scheduled": "Scheduled",
+      "dispatched": "Dispatched",
+      "atPickup": "At pickup",
+      "inTransit": "In transit",
+      "atDelivery": "At delivery",
+      "delivered": "Delivered & Completed",
+      "cancelled": "Cancelled"
+    },
+    "steps": {
+      "dispatched": "Dispatched",
+      "atPickup": "At pickup",
+      "inTransit": "In transit",
+      "atDelivery": "At delivery",
+      "delivered": "Delivered"
+    }
+  },
+  "tracking": {
+    "copy": "Copy tracking link (Broker)",
+    "copyShort": "Tracking link",
+    "copied": "Link copied! Paste it in the email to the broker.",
+    "copiedShort": "Link copied!",
+    "disabledHint": "The tracking link is off. Turn it on in the menu next to the button.",
+    "settings": "Tracking link settings",
+    "enabled": "Public link enabled",
+    "enabledHint": "Turn off to block the link immediately.",
+    "showPod": "Broker can download the signed POD",
+    "showPodHint": "Shown on the link after delivery.",
+    "preview": "Open the broker's view"
   }
 }

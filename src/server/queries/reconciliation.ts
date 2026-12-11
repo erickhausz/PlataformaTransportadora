@@ -59,6 +59,7 @@ export async function listExpensesForReview(companyId: string) {
       vendor: e.vendor,
       rejectionReason: e.rejectionReason,
       reviewedAt: e.reviewedAt!.toISOString(),
+      autoApproved: e.autoApproved,
     })),
   };
 }

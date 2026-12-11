@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { TRUCK_EXPIRY_FIELDS } from "@/lib/compliance";
+import { ExpiryFields } from "@/components/compliance/expiry-fields";
 import { Loader2 } from "lucide-react";
 import { saveTruck } from "@/server/actions/fleet";
 import type { TruckDTO } from "@/server/queries/fleet";
@@ -36,6 +38,7 @@ export function TruckForm({ truck }: { truck?: TruckDTO }) {
   const t = useTranslations("trucks");
   const tc = useTranslations("common");
   const ts = useTranslations("enums.assetStatus");
+  const tco = useTranslations("compliance");
   const { formAction, pending, fieldError } = useFormAction(saveTruck, { redirectTo: "/fleet/trucks" });
 
   // Estado só dos custos para mostrar o total fixo mensal em tempo real
@@ -145,6 +148,10 @@ export function TruckForm({ truck }: { truck?: TruckDTO }) {
           <span className="text-muted-foreground">{t("totalFixedMonthly")}</span>
           <span className="font-semibold tabular-nums">{formatUsd(totalMonthly)}</span>
         </div>
+      </FormSection>
+
+      <FormSection title={tco("sectionTitle")} description={tco("sectionHint")}>
+        <ExpiryFields fields={TRUCK_EXPIRY_FIELDS} values={truck ?? {}} />
       </FormSection>
 
       <FormSection title={tc("notes")}>

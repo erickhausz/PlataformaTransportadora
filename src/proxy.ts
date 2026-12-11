@@ -4,7 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 // A validação real (assinatura do JWT, usuário ativo, papel) acontece em getCurrentUser().
 const SESSION_COOKIES = ["authjs.session-token", "__Secure-authjs.session-token"];
 // /driver tem sessão própria (PIN do motorista), validada nas páginas do app do motorista
-const PUBLIC_PATHS = ["/login", "/register", "/driver", "/manifest.webmanifest", "/sw.js", "/offline"];
+// /track: link de rastreio do broker, público por token
+const PUBLIC_PATHS = ["/login", "/register", "/driver", "/track", "/manifest.webmanifest", "/sw.js", "/offline"];
 
 /**
  * App do motorista em endereço próprio (DRIVER_APP_URL, ex.: https://csl-driver.vercel.app): nesse

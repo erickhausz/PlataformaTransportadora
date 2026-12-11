@@ -50,6 +50,10 @@ const truckSchema = z.object({
   hvut2290Annual: money,
   otherFixedMonthly: money,
   maintenanceReservePerMile: money,
+  annualInspectionExpiresAt: optionalDate,
+  irpExpiresAt: optionalDate,
+  insuranceExpiresAt: optionalDate,
+  iftaDecalExpiresAt: optionalDate,
   notes: optionalText,
 });
 
@@ -119,6 +123,9 @@ const trailerSchema = z.object({
   status: z.enum(ASSET_STATUS).default("ACTIVE"),
   monthlyPayment: money,
   reeferGallonsPerHour: optionalNumber,
+  annualInspectionExpiresAt: optionalDate,
+  irpExpiresAt: optionalDate,
+  insuranceExpiresAt: optionalDate,
   notes: optionalText,
 });
 
@@ -179,6 +186,7 @@ const driverSchema = z
     cdlState: stateCode,
     cdlExpiresAt: optionalDate,
     medicalExpiresAt: optionalDate,
+    clearinghouseExpiresAt: optionalDate,
     hiredAt: optionalDate,
     active: checkbox,
     defaultTruckId: optionalText,

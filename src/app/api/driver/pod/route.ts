@@ -90,7 +90,10 @@ export async function POST(request: NextRequest) {
 
     if (!done.has("DELIVERY_CHECK_OUT")) {
       await db.routeEvent.create({ data: { companyId: driver.companyId, routeId, driverId: driver.id, type: "DELIVERY_CHECK_OUT", at: now, lat, lon, accuracyM: accuracy } });
-      await db.route.update({ where: { id: routeId }, data: { deliveryDate: now } });
+      await db.route.update({
+        where: { id: routeId },
+        data: { deliveryDate: now, ...(lat !== null && lon !== null ? { lastKnownLocation: { lat, lon }, lastLocationUpdatedAt: now } : {}) },
+      });
       if (route.status === "BOOKED") await applyRouteStatus(driver.companyId, routeId, "IN_TRANSIT", null);
       await applyRouteStatus(driver.companyId, routeId, "DELIVERED", null);
     }

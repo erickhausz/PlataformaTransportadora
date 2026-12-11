@@ -36,7 +36,7 @@ export async function uploadDriverFile(kind: "receipt" | "bol" | "pod" | "dvir",
   for (const [k, v] of Object.entries(fields)) fd.append(k, v);
   try {
     const res = await fetch("/api/driver/upload", { method: "POST", body: fd });
-    const body = (await res.json().catch(() => ({}))) as { error?: UploadError; path?: string; id?: string };
+    const body = (await res.json().catch(() => ({}))) as { error?: UploadError; path?: string; id?: string; autoApproved?: boolean };
     return res.ok ? { ok: true as const, ...body } : { ok: false as const, error: body.error ?? "upload_failed" };
   } catch {
     return { ok: false as const, error: "upload_failed" as UploadError };

@@ -4,6 +4,8 @@ import { num } from "@/lib/format";
 import { truckFixedMonthly } from "@/lib/calc/route-viability";
 import type { Driver, Trailer, Truck } from "@/generated/prisma/client";
 
+const isoDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+
 // Decimal do Prisma não atravessa a fronteira servidor → cliente; tudo vira number aqui.
 
 export function toTruckDTO(t: Truck) {
@@ -28,6 +30,10 @@ export function toTruckDTO(t: Truck) {
     hvut2290Monthly: num(t.hvut2290Monthly),
     otherFixedMonthly: num(t.otherFixedMonthly),
     maintenanceReservePerMile: num(t.maintenanceReservePerMile),
+    annualInspectionExpiresAt: isoDate(t.annualInspectionExpiresAt),
+    irpExpiresAt: isoDate(t.irpExpiresAt),
+    insuranceExpiresAt: isoDate(t.insuranceExpiresAt),
+    iftaDecalExpiresAt: isoDate(t.iftaDecalExpiresAt),
     notes: t.notes,
   };
   return { ...dto, fixedMonthly: truckFixedMonthly(dto) };
@@ -48,12 +54,14 @@ export function toTrailerDTO(t: Trailer) {
     status: t.status,
     monthlyPayment: num(t.monthlyPayment),
     reeferGallonsPerHour: t.reeferGallonsPerHour === null ? null : num(t.reeferGallonsPerHour),
+    annualInspectionExpiresAt: isoDate(t.annualInspectionExpiresAt),
+    irpExpiresAt: isoDate(t.irpExpiresAt),
+    insuranceExpiresAt: isoDate(t.insuranceExpiresAt),
     notes: t.notes,
   };
 }
 export type TrailerDTO = ReturnType<typeof toTrailerDTO>;
 
-const isoDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 export function toDriverDTO(d: Driver & { defaultTruck?: { unitNumber: string } | null }) {
   return {
@@ -68,6 +76,7 @@ export function toDriverDTO(d: Driver & { defaultTruck?: { unitNumber: string } 
     cdlState: d.cdlState,
     cdlExpiresAt: isoDate(d.cdlExpiresAt),
     medicalExpiresAt: isoDate(d.medicalExpiresAt),
+    clearinghouseExpiresAt: isoDate(d.clearinghouseExpiresAt),
     hiredAt: isoDate(d.hiredAt),
     active: d.active,
     defaultTruckId: d.defaultTruckId,

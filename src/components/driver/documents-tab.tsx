@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { CloudOff, FileText, Image as ImageIcon, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { LEVEL_STYLE } from "@/lib/compliance";
+import type { ComplianceItem } from "@/server/queries/compliance";
 
 type Doc = { id: string; type: string; name: string; mime: string; expiresAt: string | null; vehicle: string };
 
@@ -24,9 +26,10 @@ const subscribeOnline = (cb: () => void) => {
  * Porta-luvas digital (somente leitura). Ao abrir a tela, pede ao Service Worker para
  * guardar todos os documentos: depois abrem sem sinal numa balança ou fiscalização do DOT.
  */
-export function DocumentsTab({ docs, hasVehicle }: { docs: Doc[]; hasVehicle: boolean }) {
+export function DocumentsTab({ docs, hasVehicle, compliance }: { docs: Doc[]; hasVehicle: boolean; compliance: ComplianceItem[] }) {
   const t = useTranslations("driverApp.docs");
   const tType = useTranslations("vehicleDocs.types");
+  const tc = useTranslations("compliance");
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   const [cached, setCached] = useState<Set<string>>(new Set());
   const [viewing, setViewing] = useState<Doc | null>(null);
@@ -58,6 +61,33 @@ export function DocumentsTab({ docs, hasVehicle }: { docs: Doc[]; hasVehicle: bo
         {online ? <ShieldCheck className="size-4 text-status-good" /> : <CloudOff className="size-4" />}
         {online ? t("offlineReady") : t("offlineMode")}
       </div>
+
+      {/* Validades: o motorista acompanha o próprio CDL/exame e os documentos do caminhão */}
+      {compliance.length > 0 && (
+        <section className="grid gap-1.5 rounded-2xl border bg-card p-3">
+          <h2 className="px-1 text-sm font-semibold">{tc("driverAppTitle")}</h2>
+          {compliance.map((i) => (
+            <div key={`${i.kind}-${i.field}`} className="flex items-center gap-2 rounded-lg px-1 py-1.5 text-sm">
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{tc(`fields.${i.field}`)}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {i.kind === "driver" ? tc("you") : `${tc(`kind.${i.kind}`)} ${i.label}`}
+                  {i.expiresAt && ` · ${i.expiresAt}`}
+                </span>
+              </span>
+              <span className={cn("rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap", LEVEL_STYLE[i.level])}>
+                {i.level === "MISSING"
+                  ? tc("missing")
+                  : i.days! < 0
+                    ? tc("expiredAgo", { days: -i.days! })
+                    : i.level === "OK"
+                      ? tc("valid")
+                      : tc("inDays", { days: i.days! })}
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
 
       {docs.length === 0 ? (
         <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{t("empty")}</p>

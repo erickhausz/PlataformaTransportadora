@@ -75,6 +75,10 @@ export async function recordRouteEvent(input: z.input<typeof eventSchema>): Prom
     await db.routeEvent.create({
       data: { companyId: driver.companyId, routeId: route.id, driverId: driver.id, type: d.type, at: now, lat: d.lat, lon: d.lon, accuracyM: d.accuracy },
     });
+    // Última posição conhecida: alimenta o mapa do link de rastreio do broker
+    if (d.lat !== null && d.lon !== null) {
+      await db.route.update({ where: { id: route.id }, data: { lastKnownLocation: { lat: d.lat, lon: d.lon }, lastLocationUpdatedAt: now } });
+    }
     if (d.type === "PICKUP_CHECK_OUT" && route.status === "BOOKED") await applyRouteStatus(driver.companyId, route.id, "IN_TRANSIT", null);
     if (d.type === "DELIVERY_CHECK_OUT") {
       await db.route.update({ where: { id: route.id }, data: { deliveryDate: now } });

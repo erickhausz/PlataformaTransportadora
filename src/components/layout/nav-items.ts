@@ -9,6 +9,7 @@ import {
   LineChart,
   FileSpreadsheet,
   LayoutDashboard,
+  KanbanSquare,
   Receipt,
   Settings,
   Truck,
@@ -22,6 +23,7 @@ import type { Permission } from "@/lib/permissions";
 export type NavKey =
   | "dashboard"
   | "analyzer"
+  | "dispatch"
   | "routes"
   | "customers"
   | "planner"
@@ -60,6 +62,7 @@ export const NAV: NavGroup[] = [
     label: "operations",
     items: [
       { key: "dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "finance:read" },
+      { key: "dispatch", href: "/dispatch", icon: KanbanSquare, permission: "routes:read" },
       { key: "analyzer", href: "/analyzer", icon: Calculator, permission: "routes:read" },
       { key: "routes", href: "/routes", icon: BarChart3, permission: "routes:read" },
       { key: "planner", href: "/planner", icon: CalendarDays, permission: "routes:read" },

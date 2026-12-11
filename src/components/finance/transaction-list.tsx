@@ -22,7 +22,7 @@ import { SettleDialog, type SettleTarget } from "./settle-dialog";
 import { ReceiptViewer } from "./receipt-viewer";
 import { ReceiptExportDialog } from "./receipt-export-dialog";
 
-export type TxRow = TxDTO & { truckLabel: string | null; routeId: string | null; loadNumber: string | null };
+export type TxRow = TxDTO & { truckLabel: string | null; routeId: string | null; loadNumber: string | null; autoApproved?: boolean };
 type TabKey = "all" | "receivable" | "payable" | "settled";
 
 const DAY = 86_400_000;
@@ -195,6 +195,11 @@ export function TransactionList({
           </button>
         )}
         <span className="truncate">{r.description}</span>
+        {r.autoApproved && (
+          <span className="shrink-0 rounded border border-emerald-500/30 bg-emerald-500/10 px-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400" title={t("autoApprovedHint")}>
+            {t("autoApproved")}
+          </span>
+        )}
       </p>
       <p className="truncate text-xs text-muted-foreground">
         <span className="xl:hidden">{te(`category.${r.category}`)} · {r.truckLabel ?? t("overhead")}{r.vendor || r.reference ? " · " : ""}</span>

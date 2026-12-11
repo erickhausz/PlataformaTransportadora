@@ -167,26 +167,31 @@ model Company {
   defaultFactoringPct   Decimal             @default(0) @db.Decimal(5, 2)
 
   // Perfil para faturamento (Freight Invoice) e demonstrativos
-  logoPath            String? // bucket "documents": {companyId}/branding/{uuid}.{ext}
-  logoMime            String?
-  addressLine1        String?
-  addressLine2        String?
-  city                String?
-  state               String? @db.Char(2)
-  zip                 String?
-  phone               String?
-  billingEmail        String?
-  ein                 String?
+  logoPath                 String? // bucket "documents": {companyId}/branding/{uuid}.{ext}
+  logoMime                 String?
+  addressLine1             String?
+  addressLine2             String?
+  city                     String?
+  state                    String?               @db.Char(2)
+  zip                      String?
+  phone                    String?
+  billingEmail             String?
+  ein                      String?
   // Remit To: pagamento direto à empresa ou à factoring (aviso de cessão na fatura)
-  remitToFactoring    Boolean @default(false)
-  remitToName         String?
-  remitToAddress      String?
-  paymentInstructions String? // banco, ACH/wire, routing e conta
+  remitToFactoring         Boolean               @default(false)
+  remitToName              String?
+  remitToAddress           String?
+  paymentInstructions      String? // banco, ACH/wire, routing e conta
   // Numeração sequencial por ano: INV-2026-001, SET-2026-001
-  invoiceSeqYear      Int?
-  invoiceSeq          Int     @default(0)
-  settlementSeqYear   Int?
-  settlementSeq       Int     @default(0)
+  invoiceSeqYear           Int?
+  invoiceSeq               Int                   @default(0)
+  // Fast-track da conciliação: gasto pequeno no cartão da empresa, lido com clareza pela IA,
+  // de categoria liberada, entra aprovado sem passar pela fila
+  autoApproveSmallExpenses Boolean               @default(false)
+  autoApproveMaxAmount     Decimal               @default(50) @db.Decimal(10, 2)
+  autoApproveCategories    TransactionCategory[] @default([SCALE_FEES, TOLLS])
+  settlementSeqYear        Int?
+  settlementSeq            Int                   @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -269,6 +274,12 @@ model Truck {
   // Reserva variável de manutenção/depreciação (pneus, óleo, preventiva)
   maintenanceReservePerMile Decimal @default(0) @db.Decimal(6, 4)
 
+  // Compliance DOT/FMCSA: vencimentos que geram alerta (vencido/≤7 dias vermelho, ≤30 âmbar)
+  annualInspectionExpiresAt DateTime? @db.Date // inspeção anual DOT
+  irpExpiresAt              DateTime? @db.Date // placa / cab card IRP
+  insuranceExpiresAt        DateTime? @db.Date // apólice primária / carga
+  iftaDecalExpiresAt        DateTime? @db.Date // licença e adesivo IFTA
+
   notes     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -308,6 +319,11 @@ model Trailer {
   // o custo/hora é calculado com o preço do diesel da rota.
   reeferGallonsPerHour Decimal? @db.Decimal(5, 2)
 
+  // Compliance DOT (trailer não tem IFTA: imposto de combustível é do caminhão)
+  annualInspectionExpiresAt DateTime? @db.Date
+  irpExpiresAt              DateTime? @db.Date
+  insuranceExpiresAt        DateTime? @db.Date
+
   notes     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -324,20 +340,22 @@ model Trailer {
 }
 
 model Driver {
-  id               String     @id @default(cuid())
-  companyId        String
-  firstName        String
-  lastName         String
-  email            String?
-  phone            String?
-  type             DriverType
-  cdlNumber        String?
-  cdlState         String?    @db.Char(2)
-  cdlExpiresAt     DateTime?  @db.Date
-  medicalExpiresAt DateTime?  @db.Date
-  hiredAt          DateTime?  @db.Date
-  active           Boolean    @default(true)
-  defaultTruckId   String?
+  id                     String     @id @default(cuid())
+  companyId              String
+  firstName              String
+  lastName               String
+  email                  String?
+  phone                  String?
+  type                   DriverType
+  cdlNumber              String?
+  cdlState               String?    @db.Char(2)
+  cdlExpiresAt           DateTime?  @db.Date
+  medicalExpiresAt       DateTime?  @db.Date
+  // Consulta anual obrigatória ao FMCSA Drug & Alcohol Clearinghouse
+  clearinghouseExpiresAt DateTime?  @db.Date
+  hiredAt                DateTime?  @db.Date
+  active                 Boolean    @default(true)
+  defaultTruckId         String?
 
   // Remuneração: apenas os campos do payModel escolhido são usados no cálculo
   payModel          DriverPayModel
@@ -403,22 +421,28 @@ model Route {
   createdById    String?
   status         RouteStatus @default(DRAFT)
 
-  loadNumber          String? // referência do broker/shipper (rate confirmation)
-  brokerName          String?
-  originCity          String
-  originState         String    @db.Char(2)
-  destCity            String
-  destState           String    @db.Char(2)
-  pickupDate          DateTime?
-  deliveryDate        DateTime?
-  estimatedDays       Decimal   @db.Decimal(5, 2)
+  loadNumber            String? // referência do broker/shipper (rate confirmation)
+  brokerName            String?
+  originCity            String
+  originState           String    @db.Char(2)
+  destCity              String
+  destState             String    @db.Char(2)
+  pickupDate            DateTime?
+  deliveryDate          DateTime?
+  estimatedDays         Decimal   @db.Decimal(5, 2)
   // Dados da rate confirmation (texto livre: janelas de horário variam por broker)
-  pickupAppointment   String?
-  deliveryAppointment String?
-  weightLbs           Int?
-  commodity           String?
+  pickupAppointment     String?
+  deliveryAppointment   String?
+  weightLbs             Int?
+  commodity             String?
   // Acerto do motorista em que a carga foi paga (impede pagar duas vezes)
-  settlementId        String?
+  settlementId          String?
+  // Link público de rastreio para o broker (/track/{token}); sem login
+  trackingToken         String?   @unique
+  trackingEnabled       Boolean   @default(true)
+  trackingShowPod       Boolean   @default(false) // broker pode baixar o POD assinado
+  lastKnownLocation     Json? // { lat, lon } do último check-in/GPS do motorista
+  lastLocationUpdatedAt DateTime?
 
   loadedMiles   Decimal @db.Decimal(8, 1)
   deadheadMiles Decimal @default(0) @db.Decimal(8, 1)
@@ -543,6 +567,8 @@ model Transaction {
 
   // Gasto pago do bolso pelo motorista: a despesa fica em aberto até o reembolso
   reimbursable  Boolean        @default(false)
+  // Aprovado pela regra de fast-track (sem revisão humana): selo de auditoria
+  autoApproved  Boolean        @default(false)
   driverExpense DriverExpense?
 
   createdAt DateTime @default(now())
@@ -928,6 +954,7 @@ model DriverExpense {
   transactionId   String?              @unique
   // Reembolso pago ao motorista neste acerto
   settlementId    String?
+  autoApproved    Boolean              @default(false)
   createdAt       DateTime             @default(now())
 
   company     Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)

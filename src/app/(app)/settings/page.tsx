@@ -59,6 +59,9 @@ export default async function SettingsPage() {
             remitToName: company.remitToName,
             remitToAddress: company.remitToAddress,
             paymentInstructions: company.paymentInstructions,
+            autoApproveSmallExpenses: company.autoApproveSmallExpenses,
+            autoApproveMaxAmount: num(company.autoApproveMaxAmount),
+            autoApproveCategories: company.autoApproveCategories,
           }}
         />
         <DieselPrices

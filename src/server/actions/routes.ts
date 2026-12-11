@@ -8,6 +8,7 @@ import { assertPermission } from "@/lib/session";
 import { computeViability, estimateDays, estimateDaysFromHours, truckFixedMonthly, type ViabilityResult } from "@/lib/calc/route-viability";
 import { getCompanyParams } from "@/server/queries/analyzer";
 import { runAction, type ActionResult } from "@/server/action-utils";
+import { newTrackingToken } from "@/server/tracking/token";
 import { NO_ENTRIES, applyRouteStatus, createProjectedEntries } from "@/server/routes/status";
 import { Prisma, type RouteStatus, type TransactionCategory } from "@/generated/prisma/client";
 
@@ -204,6 +205,7 @@ export async function saveRoute(input: RouteInput, book: boolean, mode?: "DRAFT"
           companyId: user.companyId,
           createdById: user.id,
           status,
+          trackingToken: newTrackingToken(),
           approvedAt: book ? new Date() : null,
         },
       });
@@ -363,7 +365,7 @@ export async function generateWeek(weekStart: string): Promise<ActionResult<{ cr
           skipped++;
           continue;
         }
-        await db.route.create({ data: { ...built, companyId: user.companyId, createdById: user.id, status: "PLANNED" } });
+        await db.route.create({ data: { ...built, companyId: user.companyId, createdById: user.id, status: "PLANNED", trackingToken: newTrackingToken() } });
         created++;
       }
     }
@@ -468,7 +470,7 @@ export async function planLaneOn(laneId: string, date: string, truckId?: string 
     if (!parsed.success) return { ok: false, error: "validation.invalid" };
     const built = await buildRouteData(user.companyId, parsed.data);
     if (!built) return { ok: false, error: "validation.invalid" };
-    const route = await db.route.create({ data: { ...built, companyId: user.companyId, createdById: user.id, status: "PLANNED" } });
+    const route = await db.route.create({ data: { ...built, companyId: user.companyId, createdById: user.id, status: "PLANNED", trackingToken: newTrackingToken() } });
     revalidatePath("/planner");
     return { ok: true, data: { id: route.id } };
   });

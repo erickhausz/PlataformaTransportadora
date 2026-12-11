@@ -22,6 +22,7 @@ import { RouteProof } from "@/components/routes/route-proof";
 import { ProposalButtons } from "@/components/routes/proposal-buttons";
 import { LoadDocuments } from "@/components/routes/load-documents";
 import { LoadPipeline } from "@/components/routes/load-pipeline";
+import { TrackingLinkButton } from "@/components/tracking/tracking-link-button";
 import { dwellFor } from "@/lib/detention";
 import { ACCESSORIALS } from "@/server/proposal/text";
 
@@ -132,6 +133,7 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
           .join(" · ")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <TrackingLinkButton routeId={route.id} canWrite={can(user.role, "routes:write")} />
             <ProposalButtons routeId={route.id} />
             {can(user.role, "routes:write") ? <RouteStatusSelect id={route.id} status={route.status} /> : <RouteStatusBadge status={route.status} />}
           </div>

@@ -201,6 +201,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/fin
           receiptPath: r.receiptPath,
           receiptName: r.receiptName,
           receiptMime: r.receiptMime,
+          autoApproved: r.autoApproved,
           truckLabel: r.truck?.unitNumber ?? null,
           routeId: r.route?.id ?? null,
           loadNumber: r.route?.loadNumber ?? null,

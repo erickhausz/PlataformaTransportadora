@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { num } from "@/lib/format";
 import { assertPermission } from "@/lib/session";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/categories";
+import { AUTO_APPROVE_CATEGORIES } from "@/lib/finance/auto-approve";
 import { checkbox, formToObject, optionalText, requiredText, stateCode, runAction, zodFieldErrors, type ActionResult } from "@/server/action-utils";
 import type { TransactionCategory } from "@/generated/prisma/enums";
 
@@ -37,13 +38,18 @@ const companySchema = z
     remitToName: optionalText,
     remitToAddress: optionalText,
     paymentInstructions: optionalText,
+    // Fast-track da conciliação
+    autoApproveSmallExpenses: checkbox,
+    autoApproveMaxAmount: z.coerce.number().min(0, "validation.positive").max(1000, "validation.invalid"),
+    autoApproveCategories: z.array(z.enum(AUTO_APPROVE_CATEGORIES)).default([]),
   })
   .refine((d) => d.greenMarginPct >= d.yellowMarginPct, { path: ["greenMarginPct"], message: "validation.invalid" });
 
 export async function saveCompanySettings(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   return runAction(async () => {
     const user = await assertPermission("settings:write");
-    const parsed = companySchema.safeParse(formToObject(formData));
+    // Checkboxes de categoria repetem o mesmo nome: formToObject só guardaria o último
+    const parsed = companySchema.safeParse({ ...formToObject(formData), autoApproveCategories: formData.getAll("autoApproveCategories") });
     if (!parsed.success) return { ok: false, error: "validation.invalid", fieldErrors: zodFieldErrors(parsed.error) };
     await db.company.update({ where: { id: user.companyId }, data: parsed.data });
     revalidatePath("/", "layout");

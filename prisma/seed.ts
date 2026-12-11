@@ -160,13 +160,21 @@ async function main() {
   // ─── Frota ──────────────────────────────────────────────────
   // Anuais: IRP ~$2,400 · UCR (3–5 veículos) $111 · HVUT 2290 $550 → gravados ÷ 12
   const annual = { irpMonthly: 200, ucrMonthly: 9.25, hvut2290Monthly: 45.83 };
+  // Vencimentos de compliance relativos a hoje, para a demo sempre mostrar o semáforo:
+  // 101 com inspeção anual vencendo em 5 dias (vermelho), 102 com seguro em 22 dias (âmbar), 103 em dia
+  const compliance = (inspection: number, insurance: number, irp: number, ifta: number) => ({
+    annualInspectionExpiresAt: addDays(today, inspection),
+    insuranceExpiresAt: addDays(today, insurance),
+    irpExpiresAt: addDays(today, irp),
+    iftaDecalExpiresAt: addDays(today, ifta),
+  });
   const [t101, t102, t103] = await Promise.all([
     db.truck.create({
       data: {
         companyId: company.id, unitNumber: "101", vin: "3AKJHHDR7NSMX1101", plate: "R842TX", plateState: "TX",
         year: 2022, make: "Freightliner", model: "Cascadia 126", odometer: 312_480, mpg: 7.1,
         truckPaymentMonthly: 2850, primaryInsuranceMonthly: 1150, cargoInsuranceMonthly: 165, eldMonthly: 45,
-        ...annual, maintenanceReservePerMile: 0.17,
+        ...annual, maintenanceReservePerMile: 0.17, ...compliance(5, 140, 200, 21),
       },
     }),
     db.truck.create({
@@ -174,7 +182,7 @@ async function main() {
         companyId: company.id, unitNumber: "102", vin: "1XKYD49X1MJ441102", plate: "R917TX", plateState: "TX",
         year: 2021, make: "Kenworth", model: "T680", odometer: 401_220, mpg: 6.6,
         truckPaymentMonthly: 2600, primaryInsuranceMonthly: 1150, cargoInsuranceMonthly: 210, eldMonthly: 45,
-        ...annual, maintenanceReservePerMile: 0.19,
+        ...annual, maintenanceReservePerMile: 0.19, ...compliance(160, 22, 90, 21),
       },
     }),
     db.truck.create({
@@ -182,7 +190,7 @@ async function main() {
         companyId: company.id, unitNumber: "103", vin: "4V4NC9EH5PN611103", plate: "R203TX", plateState: "TX",
         year: 2023, make: "Volvo", model: "VNL 760", odometer: 158_930, mpg: 7.4,
         truckPaymentMonthly: 3100, primaryInsuranceMonthly: 1200, cargoInsuranceMonthly: 165, eldMonthly: 45,
-        ...annual, maintenanceReservePerMile: 0.15,
+        ...annual, maintenanceReservePerMile: 0.15, ...compliance(250, 180, 300, 21),
       },
     }),
   ]);
@@ -192,6 +200,7 @@ async function main() {
       data: {
         companyId: company.id, unitNumber: "T-201", type: "REEFER", vin: "1UYVS2539LU201201", year: 2020,
         make: "Utility 3000R", lengthFt: 53, monthlyPayment: 950, reeferGallonsPerHour: 0.9,
+        annualInspectionExpiresAt: addDays(today, 45), irpExpiresAt: addDays(today, 200), insuranceExpiresAt: addDays(today, 140),
       },
     }),
     db.trailer.create({
@@ -203,7 +212,7 @@ async function main() {
     db.driver.create({
       data: {
         companyId: company.id, firstName: "Mike", lastName: "Johnson", type: "COMPANY_DRIVER", phone: "(214) 555-0142",
-        cdlNumber: "TX40918823", cdlState: "TX", cdlExpiresAt: new Date("2028-04-30"), medicalExpiresAt: new Date("2027-06-15"),
+        cdlNumber: "TX40918823", cdlState: "TX", cdlExpiresAt: new Date("2028-04-30"), medicalExpiresAt: addDays(today, 20), clearinghouseExpiresAt: addDays(today, 120),
         hiredAt: new Date("2022-03-01"), defaultTruckId: t101.id,
         payModel: "PER_MILE", payPerLoadedMile: 0.62, payPerEmptyMile: 0.5,
       },
@@ -211,7 +220,7 @@ async function main() {
     db.driver.create({
       data: {
         companyId: company.id, firstName: "Carlos", lastName: "Ramirez", type: "OWNER_OPERATOR", phone: "(956) 555-0187",
-        cdlNumber: "TX51230987", cdlState: "TX", cdlExpiresAt: new Date("2027-11-30"), medicalExpiresAt: new Date("2027-02-10"),
+        cdlNumber: "TX51230987", cdlState: "TX", cdlExpiresAt: new Date("2027-11-30"), medicalExpiresAt: new Date("2027-02-10"), clearinghouseExpiresAt: addDays(today, -3),
         hiredAt: new Date("2023-08-14"), defaultTruckId: t102.id,
         payModel: "PERCENT_OF_GROSS", payPercentOfGross: 25,
         notes: "1099 contractor on company equipment; settlement = 25% of linehaul.",
@@ -220,7 +229,7 @@ async function main() {
     db.driver.create({
       data: {
         companyId: company.id, firstName: "Darnell", lastName: "Brooks", type: "COMPANY_DRIVER", phone: "(562) 555-0119",
-        cdlNumber: "D4471920", cdlState: "CA", cdlExpiresAt: new Date("2029-01-31"), medicalExpiresAt: new Date("2027-09-01"),
+        cdlNumber: "D4471920", cdlState: "CA", cdlExpiresAt: new Date("2029-01-31"), medicalExpiresAt: new Date("2027-09-01"), clearinghouseExpiresAt: addDays(today, 200),
         hiredAt: new Date("2024-01-08"), defaultTruckId: t103.id,
         payModel: "FLAT_PER_DAY", payFlatAmount: 285,
         notes: "Port drayage / regional. TWIC card on file.",

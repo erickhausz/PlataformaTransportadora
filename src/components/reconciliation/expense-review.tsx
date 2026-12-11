@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Field, NumberInput } from "@/components/forms/field";
 import { fetchReceiptUrl } from "@/components/finance/receipt-viewer";
 
-type Recent = { id: string; status: string; driverName: string; amount: number | null; vendor: string | null; rejectionReason: string | null; reviewedAt: string };
+type Recent = { id: string; status: string; driverName: string; amount: number | null; vendor: string | null; rejectionReason: string | null; reviewedAt: string; autoApproved: boolean };
 type Opt = { id: string; label: string };
 const NONE = "none";
 
@@ -335,6 +335,9 @@ function RecentList({ recent, when }: { recent: Recent[]; when: (iso: string) =>
           {r.status === "APPROVED" ? <CheckCircle2 className="size-4 text-status-good" /> : <XCircle className="size-4 text-status-critical" />}
           <span className="font-medium">{r.vendor ?? t("unknownVendor")}</span>
           <span className="text-muted-foreground">· {r.driverName}</span>
+          {r.autoApproved && (
+            <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">{t("autoApproved")}</span>
+          )}
           {r.rejectionReason && <span className="text-xs text-status-critical">“{r.rejectionReason}”</span>}
           <span className="ml-auto tabular-nums">{r.amount !== null ? formatUsd(r.amount) : "—"}</span>
           <span className="text-xs text-muted-foreground">{when(r.reviewedAt)}</span>
