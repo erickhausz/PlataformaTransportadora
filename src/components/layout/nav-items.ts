@@ -13,6 +13,7 @@ import {
   Settings,
   Truck,
   Users,
+  Wallet,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -31,6 +32,7 @@ export type NavKey =
   | "maintenance"
   | "transactions"
   | "cards"
+  | "settlements"
   | "incomeStatement"
   | "reports"
   | "settings";
@@ -76,6 +78,7 @@ export const NAV: NavGroup[] = [
     items: [
       { key: "transactions", href: "/finance/transactions", icon: Receipt, permission: "finance:read" },
       { key: "cards", href: "/finance/cards", icon: CreditCard, permission: "finance:read" },
+      { key: "settlements", href: "/finance/settlements", icon: Wallet, permission: "finance:read" },
       { key: "incomeStatement", href: "/finance/income-statement", icon: FileSpreadsheet, permission: "finance:read" },
       { key: "reports", href: "/reports", icon: LineChart, permission: "finance:read" },
     ],

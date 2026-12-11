@@ -66,7 +66,19 @@ const routeInputSchema = z.object({
   dispatchFeePct: z.coerce.number().min(0).max(100).default(0),
   factoringFeePct: z.coerce.number().min(0).max(100).default(0),
   notes: z.string().trim().nullable().default(null),
+  // Dados lidos da rate confirmation (revisados pelo usuário)
+  pickupAppointment: z.string().trim().max(80).nullable().default(null),
+  deliveryAppointment: z.string().trim().max(80).nullable().default(null),
+  weightLbs: z.coerce.number().int().min(0).max(200_000).nullable().default(null),
+  commodity: z.string().trim().max(120).nullable().default(null),
 });
+
+/** Arquivo do Rate Con já enviado ao Storage pela importação (vira anexo da carga ao salvar). */
+const rateConSchema = z
+  .object({ path: z.string().min(1), name: z.string().trim().min(1).max(200), mime: z.string().min(1) })
+  .nullable()
+  .default(null);
+export type RateConFile = z.input<typeof rateConSchema>;
 
 export type RouteInput = z.input<typeof routeInputSchema>;
 type ParsedRoute = z.output<typeof routeInputSchema>;
@@ -158,6 +170,10 @@ async function buildRouteData(companyId: string, d: ParsedRoute) {
     dispatchFeePct: d.dispatchFeePct,
     factoringFeePct: d.factoringFeePct,
     notes: d.notes || null,
+    pickupAppointment: d.pickupAppointment || null,
+    deliveryAppointment: d.deliveryAppointment || null,
+    weightLbs: d.weightLbs || null,
+    commodity: d.commodity || null,
     ...snapshot(result),
   };
 }
@@ -167,12 +183,15 @@ async function buildRouteData(companyId: string, d: ParsedRoute) {
  * Salva a simulação. O resultado é RECALCULADO no servidor com os cadastros atuais
  * (o cliente só envia os inputs), e gravado como snapshot na rota.
  */
-export async function saveRoute(input: RouteInput, book: boolean, mode?: "DRAFT" | "PLANNED"): Promise<ActionResult<{ id: string }>> {
+export async function saveRoute(input: RouteInput, book: boolean, mode?: "DRAFT" | "PLANNED", rateConInput: RateConFile = null): Promise<ActionResult<{ id: string }>> {
   return runAction(async () => {
     const user = await assertPermission("routes:write");
     const parsed = routeInputSchema.safeParse(input);
     if (!parsed.success) return { ok: false, error: "analyzer.invalid" };
     const d = parsed.data;
+    const rateCon = rateConSchema.parse(rateConInput);
+    // Só aceita arquivo da pasta de rate cons da própria empresa
+    if (rateCon && (!rateCon.path.startsWith(`${user.companyId}/rate-cons/`) || rateCon.path.includes(".."))) return { ok: false, error: "validation.invalid" };
 
     const built = await buildRouteData(user.companyId, d);
     if (!built) return { ok: false, error: "analyzer.invalid" };
@@ -189,6 +208,7 @@ export async function saveRoute(input: RouteInput, book: boolean, mode?: "DRAFT"
         },
       });
       if (book) await createProjectedEntries(tx, created.id, user.id);
+      if (rateCon) await tx.routeDocument.create({ data: { companyId: user.companyId, routeId: created.id, kind: "RATE_CON", ...rateCon } });
       return created;
     });
 
@@ -410,6 +430,10 @@ export async function reassignRoute(
       dispatchFeePct: toNum(r.dispatchFeePct),
       factoringFeePct: toNum(r.factoringFeePct),
       notes: r.notes,
+      pickupAppointment: r.pickupAppointment,
+      deliveryAppointment: r.deliveryAppointment,
+      weightLbs: r.weightLbs,
+      commodity: r.commodity,
     };
     const parsed = routeInputSchema.safeParse(input);
     if (!parsed.success) return { ok: false, error: "validation.invalid" };

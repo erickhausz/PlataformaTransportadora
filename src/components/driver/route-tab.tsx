@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { AlarmClock, ArrowDown, Camera, CheckCircle2, ChevronRight, FileText, Loader2, MapPin, Paperclip, PackageCheck, PackageOpen, TriangleAlert } from "lucide-react";
+import { AlarmClock, ArrowDown, Camera, CheckCircle2, ChevronRight, Circle, FileText, Loader2, MapPin, Paperclip, PackageCheck, PackageOpen, PenLine, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DETENTION_FREE_MINUTES, dwellFor, formatDuration } from "@/lib/detention";
 import { recordRouteEvent } from "@/server/actions/driver";
@@ -235,6 +236,15 @@ function RouteDetail({ route }: { route: Route }) {
           </div>
         ))}
 
+      {/* Na entrega: assinatura digital do recebedor gera o POD e conclui a carga */}
+      {!route.podSigned && (done.has("PICKUP_CHECK_OUT") || done.has("DELIVERY_CHECK_IN")) && (
+        <Button asChild className="h-16 text-base shadow-md">
+          <Link href="/driver/pod">
+            <PenLine className="size-5" /> {t("finishPod")}
+          </Link>
+        </Button>
+      )}
+
       <section className="grid gap-2">
         <h2 className="px-1 text-sm font-semibold text-muted-foreground">{t("checkpoints")}</h2>
         {EVENTS.map(eventButton)}
@@ -243,6 +253,7 @@ function RouteDetail({ route }: { route: Route }) {
 
       <section className="grid gap-2">
         <h2 className="px-1 text-sm font-semibold text-muted-foreground">{t("documents")}</h2>
+        <DocStatusRow status={route.docStatus} />
         <div className="grid grid-cols-2 gap-2">
           <DocUpload routeId={route.id} kind="bol" icon={PackageOpen} />
           <DocUpload routeId={route.id} kind="pod" icon={PackageCheck} />
@@ -262,6 +273,27 @@ function RouteDetail({ route }: { route: Route }) {
           </ul>
         )}
       </section>
+    </div>
+  );
+}
+
+/** Status visual dos documentos da carga: Rate Con | BOL | POD | Invoice. */
+function DocStatusRow({ status }: { status: Route["docStatus"] }) {
+  const t = useTranslations("loadDocs.kinds");
+  return (
+    <div className="grid grid-cols-4 gap-1.5">
+      {(["RATE_CON", "BOL", "POD", "INVOICE"] as const).map((k) => (
+        <span
+          key={k}
+          className={cn(
+            "flex flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-[11px] font-medium",
+            status[k] ? "border-status-good/40 bg-status-good/10 text-status-good" : "text-muted-foreground",
+          )}
+        >
+          {status[k] ? <CheckCircle2 className="size-4" /> : <Circle className="size-4" />}
+          {t(k)}
+        </span>
+      ))}
     </div>
   );
 }

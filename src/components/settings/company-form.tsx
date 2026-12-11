@@ -5,6 +5,9 @@ import { Loader2 } from "lucide-react";
 import { saveCompanySettings } from "@/server/actions/settings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { CompanyLogo } from "./company-logo";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field, FormSection, NumberInput } from "@/components/forms/field";
 import { useFormAction } from "@/components/forms/use-form-action";
@@ -21,6 +24,19 @@ export interface CompanySettingsDTO {
   yellowMarginPct: number;
   defaultDispatchPct: number;
   defaultFactoringPct: number;
+  hasLogo: boolean;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  state: string | null;
+  zip: string | null;
+  phone: string | null;
+  billingEmail: string | null;
+  ein: string | null;
+  remitToFactoring: boolean;
+  remitToName: string | null;
+  remitToAddress: string | null;
+  paymentInstructions: string | null;
 }
 
 export function CompanyForm({ company }: { company: CompanySettingsDTO }) {
@@ -41,6 +57,54 @@ export function CompanyForm({ company }: { company: CompanySettingsDTO }) {
           </Field>
           <Field name="mcNumber" label={t("mc")}>
             <Input id="mcNumber" name="mcNumber" defaultValue={company.mcNumber ?? ""} />
+          </Field>
+        </div>
+      </FormSection>
+
+      <FormSection title={t("billing.title")} description={t("billing.hint")}>
+        <CompanyLogo hasLogo={company.hasLogo} />
+        <div className="grid gap-4 sm:grid-cols-6">
+          <Field name="addressLine1" label={t("billing.address1")} className="sm:col-span-3">
+            <Input id="addressLine1" name="addressLine1" defaultValue={company.addressLine1 ?? ""} placeholder="1200 Commerce St, Suite 300" />
+          </Field>
+          <Field name="addressLine2" label={t("billing.address2")} className="sm:col-span-3">
+            <Input id="addressLine2" name="addressLine2" defaultValue={company.addressLine2 ?? ""} />
+          </Field>
+          <Field name="city" label={t("billing.city")} className="sm:col-span-3">
+            <Input id="city" name="city" defaultValue={company.city ?? ""} />
+          </Field>
+          <Field name="state" label={t("billing.state")} error={fieldError("state")}>
+            <Input id="state" name="state" maxLength={2} defaultValue={company.state ?? ""} placeholder="TX" />
+          </Field>
+          <Field name="zip" label={t("billing.zip")} className="sm:col-span-2">
+            <Input id="zip" name="zip" defaultValue={company.zip ?? ""} />
+          </Field>
+          <Field name="phone" label={t("billing.phone")} className="sm:col-span-2">
+            <Input id="phone" name="phone" type="tel" defaultValue={company.phone ?? ""} />
+          </Field>
+          <Field name="billingEmail" label={t("billing.email")} error={fieldError("billingEmail")} className="sm:col-span-2">
+            <Input id="billingEmail" name="billingEmail" type="email" defaultValue={company.billingEmail ?? ""} placeholder="billing@company.com" />
+          </Field>
+          <Field name="ein" label={t("billing.ein")} error={fieldError("ein")} className="sm:col-span-2">
+            <Input id="ein" name="ein" defaultValue={company.ein ?? ""} placeholder="12-3456789" />
+          </Field>
+        </div>
+        <div className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
+          <div className="flex items-center gap-3 sm:col-span-2">
+            <Switch id="remitToFactoring" name="remitToFactoring" defaultChecked={company.remitToFactoring} />
+            <label htmlFor="remitToFactoring" className="text-sm">
+              <span className="font-medium">{t("billing.remitFactoring")}</span>
+              <span className="block text-xs text-muted-foreground">{t("billing.remitFactoringHint")}</span>
+            </label>
+          </div>
+          <Field name="remitToName" label={t("billing.remitName")} hint={t("billing.remitNameHint")}>
+            <Input id="remitToName" name="remitToName" defaultValue={company.remitToName ?? ""} />
+          </Field>
+          <Field name="remitToAddress" label={t("billing.remitAddress")}>
+            <Textarea id="remitToAddress" name="remitToAddress" rows={2} defaultValue={company.remitToAddress ?? ""} />
+          </Field>
+          <Field name="paymentInstructions" label={t("billing.instructions")} hint={t("billing.instructionsHint")} className="sm:col-span-2">
+            <Textarea id="paymentInstructions" name="paymentInstructions" rows={3} defaultValue={company.paymentInstructions ?? ""} />
           </Field>
         </div>
       </FormSection>

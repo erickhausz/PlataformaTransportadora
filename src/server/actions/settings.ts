@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { num } from "@/lib/format";
 import { assertPermission } from "@/lib/session";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/categories";
-import { formToObject, optionalText, requiredText, runAction, zodFieldErrors, type ActionResult } from "@/server/action-utils";
+import { checkbox, formToObject, optionalText, requiredText, stateCode, runAction, zodFieldErrors, type ActionResult } from "@/server/action-utils";
 import type { TransactionCategory } from "@/generated/prisma/enums";
 
 const pct = z.coerce.number().min(0, "validation.positive").max(100, "validation.invalid");
@@ -24,6 +24,19 @@ const companySchema = z
     yellowMarginPct: pct,
     defaultDispatchPct: pct,
     defaultFactoringPct: pct,
+    // Perfil de faturamento (Freight Invoice)
+    addressLine1: optionalText,
+    addressLine2: optionalText,
+    city: optionalText,
+    state: stateCode,
+    zip: optionalText,
+    phone: optionalText,
+    billingEmail: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().email("validation.invalid").nullable()),
+    ein: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().regex(/^\d{2}-?\d{7}$/, "validation.invalid").nullable()),
+    remitToFactoring: checkbox,
+    remitToName: optionalText,
+    remitToAddress: optionalText,
+    paymentInstructions: optionalText,
   })
   .refine((d) => d.greenMarginPct >= d.yellowMarginPct, { path: ["greenMarginPct"], message: "validation.invalid" });
 

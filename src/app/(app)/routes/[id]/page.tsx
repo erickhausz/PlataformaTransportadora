@@ -20,6 +20,9 @@ import type { CostKey } from "@/lib/calc/route-viability";
 
 import { RouteProof } from "@/components/routes/route-proof";
 import { ProposalButtons } from "@/components/routes/proposal-buttons";
+import { LoadDocuments } from "@/components/routes/load-documents";
+import { dwellFor } from "@/lib/detention";
+import { ACCESSORIALS } from "@/server/proposal/text";
 
 export const metadata = { title: "Load" };
 
@@ -35,6 +38,9 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
       transactions: { orderBy: [{ type: "desc" }, { amount: "desc" }] },
       events: { orderBy: { at: "asc" } },
       documents: { orderBy: { createdAt: "desc" } },
+      podSignature: { select: { receiverName: true, signedAt: true, osdTypes: true, documentId: true } },
+      invoice: { select: { id: true, number: true, total: true, issuedAt: true, dueDate: true } },
+      customer: { select: { paymentTermsDays: true } },
     },
   });
   if (!route) notFound();
@@ -60,6 +66,9 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
   const gross = num(route.grossRate);
   const totalCost = num(route.totalCost);
   const canSeeFinance = can(user.role, "finance:read");
+  // Sugestão de detention na fatura: horas cobráveis (após 2 h livres) registradas pelo app × tarifa da proposta
+  const billableMinutes = (["PICKUP", "DELIVERY"] as const).reduce((sum, st) => sum + (dwellFor(route.events, st)?.billableMinutes ?? 0), 0);
+  const detentionSuggestion = Math.round((billableMinutes / 60) * ACCESSORIALS.detentionPerHour * 100) / 100;
 
   const costs: { key: CostKey; amount: number }[] = (
     [
@@ -112,6 +121,8 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
           route.loadNumber && `#${route.loadNumber}`,
           stops.length > 0 && tg("viaStops", { count: stops.length }),
           route.brokerName,
+          route.commodity,
+          route.weightLbs && `${route.weightLbs.toLocaleString("en-US")} lbs`,
           `${t("truck")} ${route.truck.unitNumber}`,
           route.trailer?.unitNumber,
           route.driver && `${route.driver.firstName} ${route.driver.lastName}`,
@@ -211,10 +222,33 @@ export default async function RouteDetailPage({ params }: PageProps<"/routes/[id
               <CostBreakdownChart data={costs.map((c) => ({ label: ta(`costs.${c.key}`), amount: c.amount }))} total={totalCost} />
             </CardContent>
           </Card>
-          <RouteProof
-            events={route.events.map((e) => ({ type: e.type, at: e.at.toISOString(), lat: e.lat, lon: e.lon }))}
-            documents={route.documents.map((d) => ({ id: d.id, kind: d.kind, name: d.name, mime: d.mime, createdAt: d.createdAt.toISOString() }))}
+          <LoadDocuments
+            routeId={route.id}
+            documents={route.documents.map((d) => ({
+              id: d.id,
+              kind: d.kind,
+              name: d.name,
+              mime: d.mime,
+              createdAt: d.createdAt.toISOString(),
+              locked: d.kind === "INVOICE" || d.id === route.podSignature?.documentId,
+            }))}
+            podSigned={
+              route.podSignature
+                ? { receiverName: route.podSignature.receiverName, signedAt: route.podSignature.signedAt.toISOString(), osd: route.podSignature.osdTypes.length > 0 }
+                : null
+            }
+            invoice={
+              route.invoice
+                ? { id: route.invoice.id, number: route.invoice.number, total: num(route.invoice.total), issuedAt: route.invoice.issuedAt.toISOString(), dueDate: route.invoice.dueDate.toISOString() }
+                : null
+            }
+            canWrite={can(user.role, "routes:write")}
+            canBill={can(user.role, "finance:write")}
+            canSeeFinance={canSeeFinance}
+            delivered={["DELIVERED", "INVOICED", "PAID"].includes(route.status)}
+            suggestion={{ detention: detentionSuggestion, lumper: num(route.lumperFees), termsDays: route.customer?.paymentTermsDays ?? 30 }}
           />
+          <RouteProof events={route.events.map((e) => ({ type: e.type, at: e.at.toISOString(), lat: e.lat, lon: e.lon }))} documents={[]} />
         </div>
       </div>
     </>

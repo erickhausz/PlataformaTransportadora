@@ -46,6 +46,19 @@ export default async function SettingsPage() {
             yellowMarginPct: num(company.yellowMarginPct),
             defaultDispatchPct: num(company.defaultDispatchPct),
             defaultFactoringPct: num(company.defaultFactoringPct),
+            hasLogo: !!company.logoPath,
+            addressLine1: company.addressLine1,
+            addressLine2: company.addressLine2,
+            city: company.city,
+            state: company.state?.trim() ?? null,
+            zip: company.zip,
+            phone: company.phone,
+            billingEmail: company.billingEmail,
+            ein: company.ein,
+            remitToFactoring: company.remitToFactoring,
+            remitToName: company.remitToName,
+            remitToAddress: company.remitToAddress,
+            paymentInstructions: company.paymentInstructions,
           }}
         />
         <DieselPrices

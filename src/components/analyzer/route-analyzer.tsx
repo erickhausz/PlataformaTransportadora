@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, CalendarPlus, CheckCircle2, Repeat, CircleCheck, CircleX, Info, Loader2, Plus, RotateCcw, Save, TriangleAlert, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarPlus, CheckCircle2, FileCheck2, Repeat, CircleCheck, CircleX, Info, Loader2, Plus, RotateCcw, Save, TriangleAlert, X } from "lucide-react";
 import { computeViability, estimateDays, estimateDaysFromHours, type CompanyParams, type Viability } from "@/lib/calc/route-viability";
 import { formatDate, formatGallons, formatMiles, formatPct, formatRate, formatUsd } from "@/lib/format";
 import { formatDriveTime, type LocationValue, type RouteLeg } from "@/lib/geo/types";
@@ -27,6 +27,7 @@ import { CostBreakdownChart } from "@/components/charts/cost-breakdown-chart";
 import { LocationAutocomplete } from "@/components/geo/LocationAutocomplete";
 import { RouteMapCard } from "@/components/geo/route-map-card";
 import { useRouteLegs } from "@/components/geo/use-route-legs";
+import { RateConImport, type RateConApplied } from "./rate-con-import";
 
 type Company = CompanyParams & {
   avgMilesPerDay: number;
@@ -171,6 +172,25 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
   const costsEnabled = (c: Record<LoadCostKey, string>) => Object.fromEntries(LOAD_COSTS.map((k) => [k, c[k] !== ""])) as Record<LoadCostKey, boolean>;
   const [costs, setCosts] = useState<Record<LoadCostKey, string>>(() => laneCosts(initLane));
   const [enabled, setEnabled] = useState<Record<LoadCostKey, boolean>>(() => costsEnabled(laneCosts(initLane)));
+  // Rate Con importado: arquivo anexado ao salvar + dados que não existem na calculadora
+  const [rateCon, setRateCon] = useState<RateConApplied | null>(null);
+  const [rcExtra, setRcExtra] = useState({ pickupAppointment: "", deliveryAppointment: "", weightLbs: "", commodity: "" });
+
+  /** Aplica o Rate Con revisado: cliente cadastrado com o mesmo nome vira o cliente da carga. */
+  const applyRateCon = (rc: RateConApplied) => {
+    setRateCon(rc);
+    setRcExtra({ pickupAppointment: rc.pickupAppointment, deliveryAppointment: rc.deliveryAppointment, weightLbs: rc.weightLbs, commodity: rc.commodity });
+    if (rc.pickup) setPickup(rc.pickup);
+    if (rc.delivery) setDelivery(rc.delivery);
+    setLaneId(NONE);
+    setLoadedOv(null);
+    const match = customers.find((c) => c.name.trim().toLowerCase() === rc.brokerName.trim().toLowerCase());
+    setCustomerId(match?.id ?? NONE);
+    if (match?.factoringPct) setFees((x) => ({ ...x, factoring: String(match.factoringPct) }));
+    setLane((l) => ({ ...l, loadNumber: rc.loadNumber, brokerName: match ? l.brokerName : rc.brokerName, pickupDate: rc.pickupDate || l.pickupDate }));
+    if (rc.grossRate) setMiles((m) => ({ ...m, gross: rc.grossRate }));
+  };
+
   const [fees, setFees] = useState({
     dispatch: company.defaultDispatchPct ? String(company.defaultDispatchPct) : "",
     factoring: company.defaultFactoringPct ? String(company.defaultFactoringPct) : "",
@@ -298,9 +318,14 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
           dispatchFeePct: n(fees.dispatch),
           factoringFeePct: n(fees.factoring),
           notes: null,
+          pickupAppointment: rcExtra.pickupAppointment || null,
+          deliveryAppointment: rcExtra.deliveryAppointment || null,
+          weightLbs: rcExtra.weightLbs ? Math.round(n(rcExtra.weightLbs)) : null,
+          commodity: rcExtra.commodity || null,
         },
         book,
         mode,
+        rateCon?.file ?? null,
       );
       if (res.ok) {
         toast.success(book ? t("approved") : mode ? t("plannedSaved") : t("draftSaved"));
@@ -418,9 +443,12 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
 
         {/* overflow-visible: a lista do autocomplete precisa ultrapassar a borda do card */}
         <Card className="overflow-visible">
-          <CardHeader>
-            <CardTitle className="text-base">{t("lane")}</CardTitle>
-            <CardDescription>{tg("laneHint")}</CardDescription>
+          <CardHeader className="flex flex-wrap items-start justify-between gap-2">
+            <div className="grid gap-1.5">
+              <CardTitle className="text-base">{t("lane")}</CardTitle>
+              <CardDescription>{tg("laneHint")}</CardDescription>
+            </div>
+            {canSave && <RateConImport onApply={applyRateCon} />}
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-3">
             {lanes.length > 0 && (
@@ -483,6 +511,28 @@ export function RouteAnalyzer({ trucks, trailers, drivers, company, dieselPrices
                 </div>
               )}
             </div>
+            {rateCon && (
+              <div className="grid gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:col-span-3 sm:grid-cols-4">
+                <p className="flex items-center gap-2 text-sm font-medium sm:col-span-4">
+                  <FileCheck2 className="size-4 text-primary" /> {tAll("rateCon.attached", { name: rateCon.file.name })}
+                  <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => setRateCon(null)}>
+                    <X /> {tAll("rateCon.detach")}
+                  </Button>
+                </p>
+                <Field name="pickupAppointment" label={tAll("rateCon.pickupAppointment")}>
+                  <Input id="pickupAppointment" value={rcExtra.pickupAppointment} onChange={(e) => setRcExtra({ ...rcExtra, pickupAppointment: e.target.value })} />
+                </Field>
+                <Field name="deliveryAppointment" label={tAll("rateCon.deliveryAppointment")}>
+                  <Input id="deliveryAppointment" value={rcExtra.deliveryAppointment} onChange={(e) => setRcExtra({ ...rcExtra, deliveryAppointment: e.target.value })} />
+                </Field>
+                <Field name="weightLbs" label={tAll("rateCon.weight")}>
+                  <NumberInput id="weightLbs" suffix="lbs" step="1" value={rcExtra.weightLbs} onChange={(e) => setRcExtra({ ...rcExtra, weightLbs: e.target.value })} />
+                </Field>
+                <Field name="commodity" label={tAll("rateCon.commodity")}>
+                  <Input id="commodity" value={rcExtra.commodity} onChange={(e) => setRcExtra({ ...rcExtra, commodity: e.target.value })} />
+                </Field>
+              </div>
+            )}
             {/* Linha de dados da carga: 4 colunas quando aparece o campo de broker avulso */}
             <div className={cn("grid gap-4 sm:col-span-3", customerId === NONE ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
               <Field name="pickupDate" label={t("pickupDate")}>

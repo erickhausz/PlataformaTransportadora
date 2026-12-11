@@ -20,6 +20,8 @@ export const getDriverContext = cache(async (driver: DriverSession) => {
       trailer: { select: { id: true, unitNumber: true } },
       events: { orderBy: { at: "asc" } },
       documents: { orderBy: { createdAt: "desc" } },
+      podSignature: { select: { id: true } },
+      invoice: { select: { id: true } },
     },
   });
 
@@ -46,7 +48,17 @@ export const getDriverContext = cache(async (driver: DriverSession) => {
           stops: (Array.isArray(route.stops) ? route.stops : []) as { label: string; lat?: number; lon?: number }[],
           loadedMiles: num(route.loadedMiles),
           events: route.events.map((e) => ({ type: e.type, at: e.at.toISOString() })),
-          documents: route.documents.map((d) => ({ id: d.id, kind: d.kind, name: d.name, mime: d.mime, createdAt: d.createdAt.toISOString() })),
+          // Rate Con e fatura mostram valores do frete: o motorista vê só o status deles
+          documents: route.documents
+            .filter((d) => d.kind !== "RATE_CON" && d.kind !== "INVOICE")
+            .map((d) => ({ id: d.id, kind: d.kind, name: d.name, mime: d.mime, createdAt: d.createdAt.toISOString() })),
+          docStatus: {
+            RATE_CON: route.documents.some((d) => d.kind === "RATE_CON"),
+            BOL: route.documents.some((d) => d.kind === "BOL"),
+            POD: !!route.podSignature || route.documents.some((d) => d.kind === "POD"),
+            INVOICE: !!route.invoice,
+          },
+          podSigned: !!route.podSignature,
         }
       : null,
   };

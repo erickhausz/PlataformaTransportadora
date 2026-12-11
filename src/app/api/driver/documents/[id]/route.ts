@@ -20,7 +20,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   let file: { path: string; mime: string; name: string } | null = null;
   if (request.nextUrl.searchParams.get("kind") === "route") {
-    const doc = ctx.route ? await db.routeDocument.findFirst({ where: { id, routeId: ctx.route.id } }) : null;
+    const doc = ctx.route ? await db.routeDocument.findFirst({ where: { id, routeId: ctx.route.id, kind: { in: ["BOL", "POD", "OTHER"] } } }) : null;
     if (doc) file = doc;
   } else {
     const doc = await db.vehicleDocument.findFirst({
