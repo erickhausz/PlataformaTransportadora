@@ -11,15 +11,29 @@ import { Input } from "@/components/ui/input";
 const DEBOUNCE_MS = 350;
 const PHOTON_TIMEOUT_MS = 4000;
 
-/** Busca no Photon; se falhar ou vier vazio, cai na base local de cidades do servidor. */
+/** ZIP sozinho ou endereço começando pelo número: o Photon (OpenStreetMap) quase nunca acha nos EUA. */
+const looksLikeAddress = (q: string) => /^\d{5}$/.test(q.trim()) || /^\d+\s+\S/.test(q.trim());
+
+async function searchAddress(q: string, signal: AbortSignal): Promise<LocationValue[]> {
+  const res = await fetch(`/api/geo/address?q=${encodeURIComponent(q)}`, { signal });
+  return res.ok ? res.json() : [];
+}
+
+/**
+ * Busca no Photon; ZIP e endereço com número também vão ao servidor (Census/ZIP), que vem
+ * primeiro na lista. Se nada achar, cai na base local de cidades.
+ */
 async function searchLocations(q: string, signal: AbortSignal): Promise<LocationValue[]> {
+  const address = looksLikeAddress(q) ? searchAddress(q, signal).catch(() => [] as LocationValue[]) : Promise.resolve([] as LocationValue[]);
+  let photon: LocationValue[] = [];
   try {
     const timeout = AbortSignal.any([signal, AbortSignal.timeout(PHOTON_TIMEOUT_MS)]);
-    const results = await searchPhoton(q, timeout);
-    if (results.length) return results;
+    photon = await searchPhoton(q, timeout);
   } catch (e) {
     if (signal.aborted) throw e;
   }
+  const merged = [...(await address), ...photon].slice(0, 6);
+  if (merged.length) return merged;
   const res = await fetch(`/api/geo/cities?q=${encodeURIComponent(q)}`, { signal });
   if (!res.ok) throw new Error("local search failed");
   return res.json();
