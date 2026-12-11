@@ -58,7 +58,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
     { key: "dispatched", done: dispatched, at: route.approvedAt },
     // Etapa seguinte concluída implica a anterior (ex.: escritório pôs em trânsito sem check-in no app)
     { key: "atPickup", done: !!at("PICKUP_CHECK_IN") || !!at("PICKUP_CHECK_OUT") || route.status === "IN_TRANSIT" || delivered, at: at("PICKUP_CHECK_IN") },
-    { key: "inTransit", done: !!at("PICKUP_CHECK_OUT") || route.status === "IN_TRANSIT" || delivered, at: at("PICKUP_CHECK_OUT") },
+    { key: "inTransit", done: !!at("PICKUP_CHECK_OUT") || route.status === "IN_TRANSIT" || delivered, at: at("PICKUP_CHECK_OUT") ?? route.inTransitAt },
     { key: "atDelivery", done: !!at("DELIVERY_CHECK_IN") || delivered, at: at("DELIVERY_CHECK_IN") },
     { key: "delivered", done: delivered, at: at("DELIVERY_CHECK_OUT") ?? route.deliveryDate },
   ] as const;
@@ -153,10 +153,8 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
                   {s.done ? <CheckCircle2 className="relative z-10 size-6 shrink-0 fill-emerald-500 text-white" /> : <Circle className="relative z-10 size-6 shrink-0 text-muted-foreground/40" />}
                   <div className="pt-0.5">
                     <p className={cn("text-sm font-medium", !s.done && "text-muted-foreground")}>{t(`steps.${s.key}`)}</p>
-                    {s.done && s.at && (
-                      <p className="text-xs text-muted-foreground">
-                        <LocalTime iso={s.at.toISOString()} />
-                      </p>
+                    {s.done && (
+                      <p className="text-xs text-muted-foreground">{s.at ? <LocalTime iso={s.at.toISOString()} /> : t("confirmedByDispatch")}</p>
                     )}
                   </div>
                 </li>

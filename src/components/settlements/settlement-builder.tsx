@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Field, NumberInput } from "@/components/forms/field";
+import { intlLocale } from "@/i18n/config";
 
 type DriverOpt = { id: string; name: string; type: "COMPANY_DRIVER" | "OWNER_OPERATOR"; active: boolean };
 type Deduction = { key: number; description: string; amount: string };
@@ -50,7 +51,7 @@ export function SettlementBuilder({ drivers }: { drivers: DriverOpt[] }) {
   const n = (v: string) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
   const dedTotal = deductions.reduce((s, d) => s + n(d.amount), 0);
   const net = preview ? Math.round((preview.earnings + preview.reimbursementTotal - dedTotal) * 100) / 100 : 0;
-  const day = (s: string) => new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { day: "2-digit", month: "short", timeZone: "UTC" }).format(new Date(`${s}T00:00:00Z`));
+  const day = (s: string) => new Intl.DateTimeFormat(intlLocale(locale), { day: "2-digit", month: "short", timeZone: "UTC" }).format(new Date(`${s}T00:00:00Z`));
 
   const calculate = (p = period, id = driverId) => {
     if (!id) return;
@@ -81,7 +82,7 @@ export function SettlementBuilder({ drivers }: { drivers: DriverOpt[] }) {
       });
       if (!res.ok) return void toast.error(tAll(res.error as never));
       toast.success(t("closed", { number: res.data?.number ?? "" }));
-      window.open(`/api/settlements/${res.data?.id}/pdf?lang=${locale === "pt" ? "pt" : "en"}`, "_blank", "noopener");
+      window.open(`/api/settlements/${res.data?.id}/pdf?lang=${locale}`, "_blank", "noopener");
       setPreview(null);
       setDeductions([]);
       setNotes("");

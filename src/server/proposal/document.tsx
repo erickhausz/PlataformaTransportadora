@@ -84,10 +84,10 @@ function Bullets({ items }: { items: readonly string[] }) {
 /** Proposta de frete em PDF (carta US Letter) com a identidade da CSL Deliveries. */
 export function ProposalDocument({ data, lang, logo }: { data: ProposalData; lang: ProposalLang; logo: Buffer | null }) {
   const t = PROPOSAL_TEXT[lang];
-  const locale = lang === "pt" ? "pt-BR" : "en-US";
+  const locale = lang === "pt" ? "pt-BR" : lang === "es" ? "es-US" : "en-US";
   const fmtDate = (d: Date) => new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(d);
   const validUntil = new Date(data.date.getTime() + QUOTE_VALID_DAYS * 86_400_000);
-  const customerName = data.customer.name ?? (lang === "pt" ? "seu time" : "your team");
+  const customerName = data.customer.name ?? (lang === "pt" ? "seu time" : lang === "es" ? "su equipo" : "your team");
   const vars = { customer: customerName, company: data.company.name, terms: data.customer.terms, validDays: QUOTE_VALID_DAYS };
   const rpm = data.loadedMiles > 0 ? data.rate / data.loadedMiles : 0;
 
@@ -103,7 +103,7 @@ export function ProposalDocument({ data, lang, logo }: { data: ProposalData; lan
   ];
 
   return (
-    <Document title={`${t.title} ${data.number}`} author={data.company.name} language={lang === "pt" ? "pt-BR" : "en-US"}>
+    <Document title={`${t.title} ${data.number}`} author={data.company.name} language={locale}>
       <Page size="LETTER" style={s.page}>
         <View style={s.header}>
           {/* eslint-disable-next-line jsx-a11y/alt-text -- Image do react-pdf não aceita alt */}

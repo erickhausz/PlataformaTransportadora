@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TrackingLinkButton } from "@/components/tracking/tracking-link-button";
+import { intlLocale } from "@/i18n/config";
 
 const COLUMNS: { key: DispatchColumn; dot: string }[] = [
   { key: "AVAILABLE", dot: "bg-emerald-500" },
@@ -226,14 +227,15 @@ function LoadTile({ card, canWrite, canBill, onMove }: { card: LoadCard; canWrit
   const locale = useLocale();
   const router = useRouter();
   const [billing, startBilling] = useTransition();
-  const fmt = (iso: string) => new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  const fmt = (iso: string) => new Intl.DateTimeFormat(intlLocale(locale), { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
   const invoice = () =>
     startBilling(async () => {
       const res = await generateInvoice(card.routeId, card.invoiceSuggestion);
       if (!res.ok) return void toast.error(tAll(res.error as never));
       toast.success(t("invoiced", { number: res.data?.number ?? "" }));
-      window.open(`/api/invoices/${res.data?.id}/pdf?lang=${locale === "pt" ? "pt" : "en"}`, "_blank", "noopener");
+      // Fatura vai para broker/factoring nos EUA: sempre em inglês (a versão PT fica na página da carga)
+      window.open(`/api/invoices/${res.data?.id}/pdf?lang=en`, "_blank", "noopener");
       router.refresh();
     });
 

@@ -2,13 +2,14 @@
 
 import { useLocale } from "next-intl";
 import { cn } from "@/lib/utils";
+import { intlLocale } from "@/i18n/config";
 
 /** Ordem de exibição começando na segunda (0 = domingo no JavaScript). */
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 export function weekdayShort(day: number, locale: string) {
   // 2024-01-07 foi domingo: soma o dia para obter o nome curto no idioma
-  return new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { weekday: "short", timeZone: "UTC" })
+  return new Intl.DateTimeFormat(intlLocale(locale), { weekday: "short", timeZone: "UTC" })
     .format(new Date(Date.UTC(2024, 0, 7 + day)))
     .replace(".", "");
 }

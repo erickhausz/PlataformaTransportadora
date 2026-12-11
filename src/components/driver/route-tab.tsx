@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getPosition, uploadDriverFile } from "./client-utils";
+import { intlLocale } from "@/i18n/config";
 
 type Route = NonNullable<DriverContext["route"]>;
 const EVENTS = ["PICKUP_CHECK_IN", "PICKUP_CHECK_OUT", "DELIVERY_CHECK_IN", "DELIVERY_CHECK_OUT"] as const;
@@ -116,7 +117,7 @@ function RouteDetail({ route }: { route: Route }) {
 
   const done = new Map(route.events.map((e) => [e.type, e.at]));
   const nextEvent = EVENTS.find((e) => !done.has(e));
-  const time = (iso: string) => new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short", timeZone: undefined }).format(new Date(iso));
+  const time = (iso: string) => new Intl.DateTimeFormat(intlLocale(locale), { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short", timeZone: undefined }).format(new Date(iso));
 
   const press = (type: (typeof EVENTS)[number]) =>
     start(async () => {

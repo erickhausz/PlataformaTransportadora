@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import type { GeoPoint } from "@/lib/geo/types";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,9 +33,11 @@ export function TrackMap({ pickup, delivery, stops, truck, labels }: { pickup: P
 
 /** Data/hora no fuso de quem abre o link (o broker pode estar em qualquer fuso dos EUA). */
 export function LocalTime({ iso }: { iso: string }) {
-  return (
-    <time dateTime={iso} suppressHydrationWarning>
-      {new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(iso))}
-    </time>
-  );
+  // O servidor não sabe o fuso do navegador: formata só depois de montar no cliente
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- formatação depende do fuso do navegador
+    setText(new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(iso)));
+  }, [iso]);
+  return <time dateTime={iso}>{text ?? "…"}</time>;
 }

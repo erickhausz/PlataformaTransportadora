@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ReceiptViewer } from "@/components/finance/receipt-viewer";
+import { intlLocale } from "@/i18n/config";
 
 type Ev = { type: string; at: string; lat: number | null; lon: number | null };
 type Doc = { id: string; kind: string; name: string; mime: string; createdAt: string };
@@ -20,7 +21,7 @@ export function RouteProof({ events, documents }: { events: Ev[]; documents: Doc
   const locale = useLocale();
   const [viewing, setViewing] = useState<Doc | null>(null);
   if (events.length === 0 && documents.length === 0) return null;
-  const fmt = (iso: string) => new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  const fmt = (iso: string) => new Intl.DateTimeFormat(intlLocale(locale), { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
   const dwells = (["PICKUP", "DELIVERY"] as const).map((s) => dwellFor(events, s)).filter((d) => !!d);
 
   return (

@@ -24,6 +24,7 @@ enum UserRole {
 enum Locale {
   EN_US
   PT_BR
+  ES_US
 }
 
 enum AssetStatus {
@@ -443,6 +444,8 @@ model Route {
   trackingShowPod       Boolean   @default(false) // broker pode baixar o POD assinado
   lastKnownLocation     Json? // { lat, lon } do último check-in/GPS do motorista
   lastLocationUpdatedAt DateTime?
+  // Quando a carga entrou em trânsito (app ou escritório): horário do link de rastreio sem check-out
+  inTransitAt           DateTime?
 
   loadedMiles   Decimal @db.Decimal(8, 1)
   deadheadMiles Decimal @default(0) @db.Decimal(8, 1)

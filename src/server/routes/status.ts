@@ -89,7 +89,13 @@ export async function applyRouteStatus(companyId: string, id: string, status: Ro
   await db.$transaction(async (tx) => {
     await tx.route.update({
       where: { id },
-      data: { status, approvedAt: route.approvedAt ?? (!NO_ENTRIES.has(status) ? new Date() : null) },
+      data: {
+        status,
+        approvedAt: route.approvedAt ?? (!NO_ENTRIES.has(status) ? new Date() : null),
+        // Horário real da mudança, mesmo quando é o escritório que move a carga (linha do tempo do broker)
+        ...(status === "IN_TRANSIT" && !route.inTransitAt ? { inTransitAt: new Date() } : {}),
+        ...(status === "DELIVERED" && !route.deliveryDate ? { deliveryDate: new Date() } : {}),
+      },
     });
 
     const hasEntries = (await tx.transaction.count({ where: { routeId: id } })) > 0;

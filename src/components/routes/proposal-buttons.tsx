@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 /** Proposta comercial em PDF para enviar ao cliente (abre para conferir ou baixa direto). */
 export function ProposalButtons({ routeId }: { routeId: string }) {
   const t = useTranslations("proposal");
-  const url = (lang: "en" | "pt", download = false) => `/api/routes/${routeId}/proposal?lang=${lang}${download ? "&download=1" : ""}`;
+  const url = (lang: "en" | "pt" | "es", download = false) => `/api/routes/${routeId}/proposal?lang=${lang}${download ? "&download=1" : ""}`;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -28,6 +28,11 @@ export function ProposalButtons({ routeId }: { routeId: string }) {
             🇧🇷 {t("portuguese")}
           </a>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href={url("es")} target="_blank" rel="noopener noreferrer">
+            🇪🇸 Español
+          </a>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuLabel>{t("download")}</DropdownMenuLabel>
         <DropdownMenuItem asChild>
@@ -35,6 +40,9 @@ export function ProposalButtons({ routeId }: { routeId: string }) {
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <a href={url("pt", true)}>⬇ {t("portuguese")} (PDF)</a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href={url("es", true)}>⬇ Español (PDF)</a>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

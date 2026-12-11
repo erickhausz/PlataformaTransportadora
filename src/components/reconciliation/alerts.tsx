@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ReceiptViewer } from "@/components/finance/receipt-viewer";
+import { intlLocale } from "@/i18n/config";
 
 type DetentionItem = {
   routeId: string;
@@ -29,7 +30,7 @@ type DetentionItem = {
 export function DetentionList({ items }: { items: DetentionItem[] }) {
   const t = useTranslations("reconciliation.detention");
   const locale = useLocale();
-  const fmt = (iso: string) => new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  const fmt = (iso: string) => new Intl.DateTimeFormat(intlLocale(locale), { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
   if (items.length === 0) return <p className="rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground">{t("empty")}</p>;
   return (
     <div className="grid gap-3">
@@ -103,7 +104,7 @@ export function DefectList({ items, canWrite }: { items: Defect[]; canWrite: boo
               </span>
               <Badge variant="outline">{ti(`kind.${d.kind}` as never)}</Badge>
               <span className="text-xs text-muted-foreground">
-                {d.driver} · {new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date(d.createdAt))}
+                {d.driver} · {new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeStyle: "short" }).format(new Date(d.createdAt))}
               </span>
             </div>
             <div className="flex flex-wrap gap-1.5">

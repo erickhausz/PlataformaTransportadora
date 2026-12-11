@@ -1,11 +1,11 @@
 /**
- * Textos dos PDFs de faturamento (POD, Freight Invoice e Settlement Statement) em inglês e português.
+ * Textos dos PDFs de faturamento (POD, Freight Invoice e Settlement Statement) em inglês, português e espanhol.
  * O inglês é o padrão enviado a brokers, factoring e motoristas nos EUA; o português serve
  * para conferência interna.
  */
-export type DocLang = "en" | "pt";
+export type DocLang = "en" | "pt" | "es";
 
-export const parseLang = (v: string | null | undefined): DocLang => (v === "pt" ? "pt" : "en");
+export const parseLang = (v: string | null | undefined): DocLang => (v === "pt" || v === "es" ? v : "en");
 
 export const BILLING_TEXT = {
   en: {
@@ -196,6 +196,101 @@ export const BILLING_TEXT = {
       ownerOperator: "Owner-operator",
       companyDriver: "Motorista da empresa",
       footer: "Dúvidas sobre este demonstrativo? Fale com o despacho em até 7 dias da data de pagamento.",
+    },
+  },
+  es: {
+    locale: "es-US",
+    usdot: "USDOT",
+    mc: "MC",
+    ein: "EIN",
+    phone: "Teléfono",
+    email: "Correo",
+    loadNo: "Load / Ref. n.º",
+    broker: "Broker / Cliente",
+    pickup: "Recogida",
+    delivery: "Entrega",
+    stops: "Paradas",
+    truck: "Camión",
+    trailer: "Tráiler",
+    driver: "Chofer",
+    commodity: "Mercancía",
+    weight: "Peso",
+    miles: "Millas cargadas",
+    pod: {
+      title: "Comprobante de Entrega (POD)",
+      subtitle: "Recibo electrónico de entrega",
+      shipment: "Envío",
+      receipt: "Confirmación de entrega",
+      receivedBy: "Recibido por (nombre legible)",
+      signature: "Firma del receptor",
+      signedAt: "Firmado el",
+      gps: "Ubicación GPS",
+      accuracy: "precisión ±{m} m",
+      noGps: "El dispositivo no compartió la ubicación",
+      checkIn: "Llegada a la entrega",
+      condition: "Condición de la carga (OS&D)",
+      clean: "Recibida en buenas condiciones — sin sobrante, faltante ni daño.",
+      exceptions: "Incidencias reportadas",
+      OVER: "Sobrante",
+      SHORT: "Faltante",
+      DAMAGED: "Daño",
+      notes: "Observaciones",
+      photos: "Fotos de la incidencia",
+      legal:
+        "Al firmar, el receptor confirma la entrega de la carga descrita arriba en la condición registrada. Hora del servidor del transportista; GPS del dispositivo del chofer al momento de la firma.",
+    },
+    invoice: {
+      title: "Factura de Flete",
+      number: "Factura n.º",
+      date: "Fecha de factura",
+      due: "Vencimiento",
+      terms: "Plazo",
+      net: "{days} días",
+      billTo: "Facturar a",
+      from: "Emisor",
+      shipment: "Datos del envío",
+      description: "Descripción",
+      amount: "Importe",
+      total: "Total a cobrar",
+      remitTo: "Enviar el pago a",
+      remitFactoring:
+        "AVISO DE CESIÓN: esta factura fue cedida y debe pagarse únicamente a la empresa de factoring indicada abajo. El pago a terceros no extingue la deuda.",
+      instructions: "Instrucciones de pago",
+      attached: "Adjuntos: Rate Confirmation, Bill of Lading y Comprobante de Entrega firmado.",
+      thanks: "Gracias por su preferencia.",
+      lines: {
+        FREIGHT: "Flete (line haul) — {lane}",
+        DETENTION: "Detention (espera)",
+        LUMPER: "Reembolso de lumper",
+        LAYOVER: "Layover",
+        OTHER: "Otros",
+      },
+    },
+    settlement: {
+      title: "Liquidación del Chofer",
+      number: "Liquidación n.º",
+      period: "Periodo de pago",
+      paidOn: "Pagado el",
+      payee: "Beneficiario",
+      payModel: "Base de pago",
+      earnings: "Ingresos",
+      reimbursements: "Reembolsos",
+      deductions: "Deducciones",
+      net: "Pago neto",
+      date: "Fecha",
+      load: "Carga",
+      lane: "Ruta",
+      basis: "Cálculo",
+      amount: "Importe",
+      vendor: "Proveedor",
+      description: "Descripción",
+      none: "Nada en este periodo",
+      totalEarnings: "Total de ingresos",
+      totalReimb: "Total de reembolsos",
+      totalDed: "Total de deducciones",
+      ownerOperator: "Owner-operator",
+      companyDriver: "Chofer de la empresa",
+      footer: "¿Dudas sobre esta liquidación? Comuníquese con despacho dentro de los 7 días siguientes a la fecha de pago.",
     },
   },
 } as const;

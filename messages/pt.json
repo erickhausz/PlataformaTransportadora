@@ -1598,7 +1598,8 @@
       "inTransit": "In transit",
       "atDelivery": "At delivery",
       "delivered": "Delivered"
-    }
+    },
+    "confirmedByDispatch": "Time not reported by the driver"
   },
   "tracking": {
     "copy": "Copiar link de rastreio (Broker)",

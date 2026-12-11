@@ -11,15 +11,15 @@ import type { ProposalLang } from "@/server/proposal/text";
 
 export const runtime = "nodejs";
 
-const EQUIPMENT: Record<string, { en: string; pt: string }> = {
-  DRY_VAN: { en: "Dry van", pt: "Baú seco (dry van)" },
-  REEFER: { en: "Reefer (temperature controlled)", pt: "Reefer (refrigerado)" },
-  FLATBED: { en: "Flatbed", pt: "Prancha (flatbed)" },
-  STEP_DECK: { en: "Step deck", pt: "Prancha rebaixada (step deck)" },
-  CHASSIS_CONTAINER: { en: "Container chassis", pt: "Chassi porta-contêiner" },
-  TANKER: { en: "Tanker", pt: "Tanque" },
-  CONESTOGA: { en: "Conestoga", pt: "Conestoga" },
-  OTHER: { en: "Truck", pt: "Caminhão" },
+const EQUIPMENT: Record<string, { en: string; pt: string; es: string }> = {
+  DRY_VAN: { en: "Dry van", pt: "Baú seco (dry van)", es: "Caja seca (dry van)" },
+  REEFER: { en: "Reefer (temperature controlled)", pt: "Reefer (refrigerado)", es: "Reefer (refrigerado)" },
+  FLATBED: { en: "Flatbed", pt: "Prancha (flatbed)", es: "Plataforma (flatbed)" },
+  STEP_DECK: { en: "Step deck", pt: "Prancha rebaixada (step deck)", es: "Plataforma baja (step deck)" },
+  CHASSIS_CONTAINER: { en: "Container chassis", pt: "Chassi porta-contêiner", es: "Chasis portacontenedor" },
+  TANKER: { en: "Tanker", pt: "Tanque", es: "Tanque" },
+  CONESTOGA: { en: "Conestoga", pt: "Conestoga", es: "Conestoga" },
+  OTHER: { en: "Truck", pt: "Caminhão", es: "Camión" },
 };
 
 let logoCache: Buffer | null | undefined;
@@ -37,7 +37,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const user = await apiUser("routes:read");
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id } = await params;
-  const lang: ProposalLang = request.nextUrl.searchParams.get("lang") === "pt" ? "pt" : "en";
+  const raw = request.nextUrl.searchParams.get("lang");
+  const lang: ProposalLang = raw === "pt" || raw === "es" ? raw : "en";
 
   const route = await db.route.findFirst({
     where: { id, companyId: user.companyId },

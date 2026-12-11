@@ -1,3 +1,4 @@
+import { intlLocale } from "@/i18n/config";
 /**
  * Formatação numérica da plataforma CSL Deliveries.
  *
@@ -47,7 +48,7 @@ export function formatDate(value: Date | string | null | undefined, locale: stri
   if (!value) return "—";
   const d = typeof value === "string" ? new Date(value) : value;
   // Datas @db.Date chegam como meia-noite UTC; exibir em UTC evita mostrar o dia anterior.
-  return new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -64,7 +65,7 @@ export function formatDateShort(value: Date | string | null | undefined, locale:
   if (!value) return "—";
   const d = typeof value === "string" ? new Date(value) : value;
   const sameYear = d.getUTCFullYear() === new Date().getUTCFullYear();
-  return new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     month: "short",
     day: "numeric",
     ...(sameYear ? {} : { year: "2-digit" }),

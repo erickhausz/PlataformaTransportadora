@@ -19,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Field, FormSection, NumberInput } from "@/components/forms/field";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useFormAction } from "@/components/forms/use-form-action";
+import { intlLocale } from "@/i18n/config";
 
 interface Item {
   id: string;
@@ -137,7 +138,7 @@ export function RecurringExpenses({ items, trucks }: { items: Item[]; trucks: { 
 
   const now = new Date();
   const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const monthLabel = new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { month: "long", year: "numeric" }).format(now);
+  const monthLabel = new Intl.DateTimeFormat(intlLocale(locale), { month: "long", year: "numeric" }).format(now);
 
   const run = <T,>(fn: () => Promise<{ ok: boolean; error?: string; data?: T }>, onOk: (data?: T) => void) =>
     startTransition(async () => {

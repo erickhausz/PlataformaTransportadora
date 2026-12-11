@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field, NumberInput } from "@/components/forms/field";
 import { fetchReceiptUrl } from "@/components/finance/receipt-viewer";
+import { intlLocale } from "@/i18n/config";
 
 type Recent = { id: string; status: string; driverName: string; amount: number | null; vendor: string | null; rejectionReason: string | null; reviewedAt: string; autoApproved: boolean };
 type Opt = { id: string; label: string };
@@ -253,7 +254,7 @@ export function ExpenseReview({ pending, recent, trucks, canWrite }: { pending: 
   const locale = useLocale();
   const [selectedId, setSelectedId] = useState<string | null>(pending[0]?.id ?? null);
   const selected = pending.find((e) => e.id === selectedId) ?? pending[0] ?? null;
-  const when = (iso: string) => new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  const when = (iso: string) => new Intl.DateTimeFormat(intlLocale(locale), { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
   // Atalhos da caixa de entrada: j/↓ próximo, k/↑ anterior (fora de campos de texto)
   useEffect(() => {

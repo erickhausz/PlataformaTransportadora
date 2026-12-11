@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RouteStatusBadge } from "@/components/shared/badges";
+import { intlLocale } from "@/i18n/config";
 
 type Opt = { id: string; label: string };
 type TruckSummary = { truckId: string; unit: string; loads: number; days: number; miles: number; gross: number; profit: number };
@@ -58,7 +59,7 @@ export function PlannerBoard({
   const days = Array.from({ length: 7 }, (_, i) => new Date(startMs + i * DAY).toISOString().slice(0, 10));
   const shift = (weeks: number) => new Date(startMs + weeks * 7 * DAY).toISOString().slice(0, 10);
   const fmtDay = (d: string, opts: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { ...opts, timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+    new Intl.DateTimeFormat(intlLocale(locale), { ...opts, timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
   const today = new Date().toISOString().slice(0, 10);
 
   const planned = loads.filter((l) => l.status === "PLANNED");

@@ -6,13 +6,14 @@ import { formatUsd } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { intlLocale } from "@/i18n/config";
 
 type Row = { id: string; number: string; driver: string; periodStart: string; periodEnd: string; paidAt: string; earnings: number; reimbursements: number; deductions: number; netPay: number };
 
 /** Acertos já fechados, com o demonstrativo em PDF (EN/PT). */
 export function SettlementHistory({ rows, locale }: { rows: Row[]; locale: string }) {
   const t = useTranslations("settlements");
-  const day = (iso: string) => new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { day: "2-digit", month: "short", timeZone: "UTC" }).format(new Date(iso));
+  const day = (iso: string) => new Intl.DateTimeFormat(intlLocale(locale), { day: "2-digit", month: "short", timeZone: "UTC" }).format(new Date(iso));
   return (
     <Card className="pb-0">
       <CardHeader>
@@ -55,6 +56,11 @@ export function SettlementHistory({ rows, locale }: { rows: Row[]; locale: strin
                   <Button size="sm" variant="ghost" asChild>
                     <a href={`/api/settlements/${r.id}/pdf?lang=pt`} target="_blank" rel="noopener noreferrer">
                       PT
+                    </a>
+                  </Button>
+                  <Button size="sm" variant="ghost" asChild>
+                    <a href={`/api/settlements/${r.id}/pdf?lang=es`} target="_blank" rel="noopener noreferrer">
+                      ES
                     </a>
                   </Button>
                 </TableCell>

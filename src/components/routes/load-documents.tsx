@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field, NumberInput } from "@/components/forms/field";
 import { ReceiptViewer } from "@/components/finance/receipt-viewer";
+import { intlLocale } from "@/i18n/config";
 
 type Kind = "RATE_CON" | "BOL" | "POD" | "INVOICE" | "OTHER";
 type Doc = { id: string; kind: Kind; name: string; mime: string; createdAt: string; locked: boolean };
@@ -55,8 +56,8 @@ export function LoadDocuments({ routeId, documents, podSigned, invoice, canWrite
 
   const has = (k: Kind) => (k === "POD" && !!podSigned) || (k === "INVOICE" && !!invoice) || documents.some((d) => d.kind === k);
   const hasPod = has("POD");
-  const fmt = (iso: string) => new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
-  const fmtDay = (iso: string) => new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(iso));
+  const fmt = (iso: string) => new Intl.DateTimeFormat(intlLocale(locale), { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  const fmtDay = (iso: string) => new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(iso));
   // Fatura e Rate Con têm valores: quem não vê o financeiro (despacho) não abre esses arquivos
   const visibleDocs = documents.filter((d) => canSeeFinance || (d.kind !== "INVOICE" && d.kind !== "RATE_CON"));
 
@@ -93,7 +94,7 @@ export function LoadDocuments({ routeId, documents, podSigned, invoice, canWrite
       } else toast.error(tAll(res.error as never));
     });
 
-  const downloadPackage = async (lang: "en" | "pt") => {
+  const downloadPackage = async (lang: "en" | "pt" | "es") => {
     if (!invoice) return;
     const id = toast.loading(t("packaging"));
     const res = await fetch(`/api/invoices/${invoice.id}/package?lang=${lang}`).catch(() => null);
@@ -152,6 +153,11 @@ export function LoadDocuments({ routeId, documents, podSigned, invoice, canWrite
             <Button size="sm" variant="outline" asChild>
               <a href={`/api/routes/${routeId}/pod?lang=pt`} target="_blank" rel="noopener noreferrer">
                 POD PT
+              </a>
+            </Button>
+            <Button size="sm" variant="outline" asChild>
+              <a href={`/api/routes/${routeId}/pod?lang=es`} target="_blank" rel="noopener noreferrer">
+                POD ES
               </a>
             </Button>
           </div>
@@ -218,6 +224,7 @@ export function LoadDocuments({ routeId, documents, podSigned, invoice, canWrite
                       <DropdownMenuLabel>{t("packageHint")}</DropdownMenuLabel>
                       <DropdownMenuItem onSelect={() => downloadPackage("en")}>🇺🇸 English</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => downloadPackage("pt")}>🇧🇷 Português</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => downloadPackage("es")}>🇪🇸 Español</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                   <DropdownMenu>
@@ -235,6 +242,11 @@ export function LoadDocuments({ routeId, documents, podSigned, invoice, canWrite
                       <DropdownMenuItem asChild>
                         <a href={`/api/invoices/${invoice.id}/pdf?lang=pt`} target="_blank" rel="noopener noreferrer">
                           🇧🇷 Português
+                        </a>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <a href={`/api/invoices/${invoice.id}/pdf?lang=es`} target="_blank" rel="noopener noreferrer">
+                          🇪🇸 Español
                         </a>
                       </DropdownMenuItem>
                       {canBill && (

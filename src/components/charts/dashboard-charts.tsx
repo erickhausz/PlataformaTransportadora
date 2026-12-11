@@ -20,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ChartCard } from "./chart-card";
 import { ChartLegend } from "./legend";
 import { ChartTooltip } from "./chart-tooltip";
+import { intlLocale } from "@/i18n/config";
 
 // Receita, despesa e lucro mantêm a mesma cor em todos os gráficos (cor segue a entidade).
 const COLOR = { revenue: "var(--series-1)", expenses: "var(--series-2)", profit: "var(--series-3)" };
@@ -28,7 +29,7 @@ const AXIS = { fontSize: 11, fill: "var(--chart-axis)" };
 
 function useMonthLabel() {
   const locale = useLocale();
-  const fmt = new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { month: "short", year: "2-digit", timeZone: "UTC" });
+  const fmt = new Intl.DateTimeFormat(intlLocale(locale), { month: "short", year: "2-digit", timeZone: "UTC" });
   return (ym: string) => fmt.format(new Date(`${ym}-01T00:00:00Z`));
 }
 

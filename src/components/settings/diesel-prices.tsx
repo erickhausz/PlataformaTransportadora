@@ -12,6 +12,7 @@ import { Field, FormSection, NumberInput } from "@/components/forms/field";
 import { DeleteButton } from "@/components/forms/delete-button";
 import { useFormAction } from "@/components/forms/use-form-action";
 import { DieselSyncButton } from "@/components/shared/diesel-sync-button";
+import { intlLocale } from "@/i18n/config";
 
 export function DieselPrices({ prices, lastSync }: { lastSync: string | null; prices: { id: string; date: string; price: number; region: string | null; source: string | null }[] }) {
   const t = useTranslations("settings");
@@ -26,7 +27,7 @@ export function DieselPrices({ prices, lastSync }: { lastSync: string | null; pr
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-2.5">
         <p className="text-sm text-muted-foreground">
           {lastSync
-            ? td("lastSync", { when: new Date(lastSync).toLocaleString(locale === "pt" ? "pt-BR" : "en-US", { dateStyle: "medium", timeStyle: "short" }) })
+            ? td("lastSync", { when: new Date(lastSync).toLocaleString(intlLocale(locale), { dateStyle: "medium", timeStyle: "short" }) })
             : td("neverSynced")}
         </p>
         <DieselSyncButton />

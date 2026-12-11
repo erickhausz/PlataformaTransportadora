@@ -10,7 +10,8 @@ export default getRequestConfig(async () => {
 
   if (!locale) {
     const accept = (await headers()).get("accept-language") ?? "";
-    locale = accept.toLowerCase().startsWith("pt") ? "pt" : DEFAULT_LOCALE;
+    const lang = accept.toLowerCase();
+    locale = lang.startsWith("pt") ? "pt" : lang.startsWith("es") ? "es" : DEFAULT_LOCALE;
   }
 
   return {

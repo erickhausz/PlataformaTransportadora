@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { uploadDriverFile } from "./client-utils";
+import { intlLocale } from "@/i18n/config";
 
 type Mark = "OK" | "DEFECT";
 type History = { id: string; kind: "PRE_TRIP" | "POST_TRIP"; hasDefects: boolean; resolved: boolean; truck: string | null; createdAt: string };
@@ -143,7 +144,7 @@ export function InspectionTab({ truck, trailer, history }: { truck: string | nul
               </span>
               <span className="text-xs text-muted-foreground">
                 {h.hasDefects && (h.resolved ? `${t("resolved")} · ` : `${t("openDefect")} · `)}
-                {new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(h.createdAt))}
+                {new Intl.DateTimeFormat(intlLocale(locale), { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(h.createdAt))}
               </span>
             </div>
           ))}
