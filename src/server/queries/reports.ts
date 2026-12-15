@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { num, round2 } from "@/lib/format";
 import type { FinanceFilter } from "@/lib/finance/period";
+import { transactionWhere } from "./finance";
 import type { Prisma } from "@/generated/prisma/client";
 
 const DAY = 86_400_000;
@@ -176,5 +177,86 @@ export async function getReceivablesAging(companyId: string) {
     rows,
     totals: Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, round2(v)])) as Record<AgingBucket, number>,
     total: round2(rows.reduce((s, r) => s + r.total, 0)),
+  };
+}
+
+// ─── Relatórios financeiros (sem o módulo de cargas) ────────────────
+
+/**
+ * Relatórios a partir dos lançamentos (entradas e saídas) e da conciliação:
+ * - por caminhão: receitas, despesas, resultado e o que mais pesa no custo;
+ * - por categoria: para onde vai o dinheiro, com participação no total;
+ * - combustível por estado: galões e gasto (base do IFTA trimestral);
+ * - reembolsos em aberto: o que a empresa deve a cada motorista.
+ */
+export async function getFinanceReports(companyId: string, f: FinanceFilter) {
+  const where = transactionWhere(companyId, f);
+  const [txs, trucks, drivers, openReimb] = await Promise.all([
+    db.transaction.findMany({ where, select: { type: true, category: true, amount: true, truckId: true, gallons: true, fuelState: true } }),
+    db.truck.findMany({ where: { companyId }, select: { id: true, unitNumber: true } }),
+    db.driver.findMany({ where: { companyId }, select: { id: true, firstName: true, lastName: true } }),
+    // Reembolso não depende do período: tudo que ainda não foi pago
+    db.transaction.findMany({
+      where: { companyId, reimbursable: true, paidAt: null, status: { not: "VOID" } },
+      select: { driverId: true, amount: true, date: true },
+    }),
+  ]);
+  const unit = new Map(trucks.map((t) => [t.id, t.unitNumber]));
+  const driverName = new Map(drivers.map((d) => [d.id, `${d.firstName} ${d.lastName}`]));
+
+  const byTruck = new Map<string, { label: string; truckId: string | null; income: number; expense: number; top: Map<string, number> }>();
+  const byCategory = new Map<string, number>();
+  const byState = new Map<string, { gallons: number; spend: number; receipts: number }>();
+  let totalExpense = 0;
+
+  for (const t of txs) {
+    const amount = num(t.amount);
+    const key = t.truckId ?? "overhead";
+    const row = byTruck.get(key) ?? { label: t.truckId ? (unit.get(t.truckId) ?? "—") : "overhead", truckId: t.truckId, income: 0, expense: 0, top: new Map() };
+    if (t.type === "INCOME") row.income += amount;
+    else {
+      row.expense += amount;
+      row.top.set(t.category, (row.top.get(t.category) ?? 0) + amount);
+      byCategory.set(t.category, (byCategory.get(t.category) ?? 0) + amount);
+      totalExpense += amount;
+      if (t.category === "FUEL") {
+        const st = t.fuelState?.trim() || "—";
+        const s = byState.get(st) ?? { gallons: 0, spend: 0, receipts: 0 };
+        s.gallons += num(t.gallons);
+        s.spend += amount;
+        s.receipts += 1;
+        byState.set(st, s);
+      }
+    }
+    byTruck.set(key, row);
+  }
+
+  const reimb = new Map<string, { amount: number; count: number; oldest: Date }>();
+  for (const r of openReimb) {
+    const k = r.driverId ?? "—";
+    const cur = reimb.get(k) ?? { amount: 0, count: 0, oldest: r.date };
+    cur.amount += num(r.amount);
+    cur.count += 1;
+    if (r.date < cur.oldest) cur.oldest = r.date;
+    reimb.set(k, cur);
+  }
+
+  return {
+    trucks: [...byTruck.values()]
+      .map((r) => ({
+        label: r.label,
+        truckId: r.truckId,
+        income: r.income,
+        expense: r.expense,
+        result: r.income - r.expense,
+        topCategory: [...r.top.entries()].sort((a, b) => b[1] - a[1])[0] ?? null,
+      }))
+      .sort((a, b) => (a.truckId === null ? 1 : b.truckId === null ? -1 : b.expense - a.expense)),
+    categories: [...byCategory.entries()].map(([category, amount]) => ({ category, amount, pct: totalExpense ? (amount / totalExpense) * 100 : 0 })).sort((a, b) => b.amount - a.amount),
+    totalExpense,
+    fuel: [...byState.entries()].map(([state, s]) => ({ state, ...s, ppg: s.gallons ? s.spend / s.gallons : null })).sort((a, b) => b.spend - a.spend),
+    reimbursements: [...reimb.entries()]
+      .map(([id, r]) => ({ driver: driverName.get(id) ?? "—", amount: r.amount, count: r.count, oldest: r.oldest.toISOString().slice(0, 10) }))
+      .sort((a, b) => b.amount - a.amount),
   };
 }

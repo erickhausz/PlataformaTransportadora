@@ -6,15 +6,20 @@ import { db } from "@/lib/db";
 import { parseFinanceFilter } from "@/lib/finance/period";
 import { formatNumber, formatPct, formatRate, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { AGING_BUCKETS, getPerformanceReports, getReceivablesAging, type PerformanceRow } from "@/server/queries/reports";
+import { AGING_BUCKETS, getFinanceReports, getPerformanceReports, getReceivablesAging, type PerformanceRow } from "@/server/queries/reports";
+import { FEATURES } from "@/lib/features";
+import { formatDate } from "@/lib/format";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/shared/page-header";
 import { FinanceFilters } from "@/components/finance/finance-filters";
 
 export const metadata = { title: "Reports" };
 
-const VIEWS = ["lanes", "brokers", "drivers", "aging"] as const;
-type View = (typeof VIEWS)[number];
+// Com o módulo de cargas desligado, os relatórios saem dos lançamentos e da conciliação
+const LOAD_VIEWS = ["lanes", "brokers", "drivers", "aging"] as const;
+const FINANCE_VIEWS = ["trucks", "categories", "fuel", "reimbursements", "aging"] as const;
+const VIEWS = FEATURES.loads ? LOAD_VIEWS : FINANCE_VIEWS;
+type View = (typeof LOAD_VIEWS)[number] | (typeof FINANCE_VIEWS)[number];
 type SortKey = "label" | "loads" | "miles" | "deadheadPct" | "gross" | "rpm" | "profit" | "margin" | "profitPerMile";
 
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
@@ -22,15 +27,17 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const sp = await searchParams;
   const get = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   const filter = parseFinanceFilter(sp, "ytd");
-  const view: View = (VIEWS as readonly string[]).includes(get("view") ?? "") ? (get("view") as View) : "lanes";
+  const view: View = (VIEWS as readonly string[]).includes(get("view") ?? "") ? (get("view") as View) : VIEWS[0];
   const sort = (get("sort") as SortKey) ?? "profit";
   const dir = get("dir") === "asc" ? "asc" : "desc";
 
-  const [t, tc, td, perf, aging, trucks] = await Promise.all([
+  const [t, tc, td, tcat, perf, fin, aging, trucks] = await Promise.all([
     getTranslations("reports"),
     getTranslations("common"),
     getTranslations("enums.driverType"),
-    getPerformanceReports(user.companyId, filter),
+    getTranslations("enums.category"),
+    FEATURES.loads ? getPerformanceReports(user.companyId, filter) : null,
+    FEATURES.loads ? null : getFinanceReports(user.companyId, filter),
     view === "aging" ? getReceivablesAging(user.companyId) : null,
     db.truck.findMany({ where: { companyId: user.companyId }, select: { id: true, unitNumber: true }, orderBy: { unitNumber: "asc" } }),
   ]);
@@ -77,10 +84,11 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
     </td>
   );
 
-  const lanes = sorted(perf.lanes);
-  const best = [...perf.lanes].sort((a, b) => b.profit - a.profit)[0];
-  const bestRpm = [...perf.lanes].filter((l) => l.loads >= 2).sort((a, b) => b.rpm - a.rpm)[0];
-  const worst = [...perf.lanes].sort((a, b) => a.margin - b.margin)[0];
+  const perfLanes = perf?.lanes ?? [];
+  const lanes = sorted(perfLanes);
+  const best = [...perfLanes].sort((a, b) => b.profit - a.profit)[0];
+  const bestRpm = [...perfLanes].filter((l) => l.loads >= 2).sort((a, b) => b.rpm - a.rpm)[0];
+  const worst = [...perfLanes].sort((a, b) => a.margin - b.margin)[0];
 
   return (
     <>
@@ -93,7 +101,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         {VIEWS.map((v) => (
           <Link
             key={v}
-            href={href({ view: v === "lanes" ? null : v, sort: null, dir: null })}
+            href={href({ view: v === VIEWS[0] ? null : v, sort: null, dir: null })}
             scroll={false}
             aria-current={view === v ? "page" : undefined}
             className={cn(
@@ -106,7 +114,108 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         ))}
       </nav>
 
-      {view === "lanes" && (
+      {fin && view === "trucks" && (
+        <ReportCard title={t("fin.trucksTitle")} description={t("fin.trucksHint")} empty={fin.trucks.length === 0} emptyText={t("empty")}>
+          <thead>
+            <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
+              <th className="px-4 py-2.5 text-left font-medium">{t("fin.truck")}</th>
+              <th className="px-3 py-2.5 text-right font-medium">{t("fin.income")}</th>
+              <th className="px-3 py-2.5 text-right font-medium">{t("fin.expense")}</th>
+              <th className="px-3 py-2.5 text-right font-medium">{t("fin.result")}</th>
+              <th className="hidden px-4 py-2.5 text-left font-medium md:table-cell">{t("fin.biggestCost")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fin.trucks.map((r) => (
+              <tr key={r.truckId ?? "overhead"} className="border-b last:border-0 hover:bg-muted/40">
+                <td className="px-4 py-2 font-medium">{r.truckId ? `${t("fin.truck")} ${r.label}` : t("fin.overhead")}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatUsd(r.income)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatUsd(r.expense)}</td>
+                <td className={cn("px-3 py-2 text-right font-semibold tabular-nums", r.result < 0 && "text-status-critical")}>{formatUsd(r.result)}</td>
+                <td className="hidden px-4 py-2 text-muted-foreground md:table-cell">{r.topCategory ? `${tcat(r.topCategory[0] as never)} · ${formatUsd(r.topCategory[1])}` : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </ReportCard>
+      )}
+
+      {fin && view === "categories" && (
+        <ReportCard title={t("fin.categoriesTitle")} description={t("fin.categoriesHint", { total: formatUsd(fin.totalExpense) })} empty={fin.categories.length === 0} emptyText={t("empty")}>
+          <thead>
+            <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
+              <th className="px-4 py-2.5 text-left font-medium">{t("fin.category")}</th>
+              <th className="px-3 py-2.5 text-right font-medium">{t("fin.amount")}</th>
+              <th className="w-48 px-4 py-2.5 text-left font-medium">{t("fin.share")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fin.categories.map((r) => (
+              <tr key={r.category} className="border-b last:border-0 hover:bg-muted/40">
+                <td className="px-4 py-2 font-medium">{tcat(r.category as never)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatUsd(r.amount)}</td>
+                <td className="px-4 py-2">
+                  <span className="flex items-center gap-2">
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                      <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(100, r.pct)}%` }} />
+                    </span>
+                    <span className="w-12 text-right text-xs text-muted-foreground tabular-nums">{formatPct(r.pct)}</span>
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </ReportCard>
+      )}
+
+      {fin && view === "fuel" && (
+        <ReportCard title={t("fin.fuelTitle")} description={t("fin.fuelHint")} empty={fin.fuel.length === 0} emptyText={t("empty")}>
+          <thead>
+            <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
+              <th className="px-4 py-2.5 text-left font-medium">{t("fin.state")}</th>
+              <th className="px-3 py-2.5 text-right font-medium">{t("fin.gallons")}</th>
+              <th className="px-3 py-2.5 text-right font-medium">{t("fin.spend")}</th>
+              <th className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">{t("fin.ppg")}</th>
+              <th className="hidden px-4 py-2.5 text-right font-medium sm:table-cell">{t("fin.receipts")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fin.fuel.map((r) => (
+              <tr key={r.state} className="border-b last:border-0 hover:bg-muted/40">
+                <td className="px-4 py-2 font-medium">{r.state === "—" ? t("fin.noState") : r.state}</td>
+                <td className={cn("px-3 py-2 text-right tabular-nums", !r.gallons && "text-status-critical")}>{r.gallons ? formatNumber(r.gallons) : t("fin.missingGallons")}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatUsd(r.spend)}</td>
+                <td className="hidden px-3 py-2 text-right tabular-nums sm:table-cell">{r.ppg ? formatRate(r.ppg) : "—"}</td>
+                <td className="hidden px-4 py-2 text-right tabular-nums sm:table-cell">{r.receipts}</td>
+              </tr>
+            ))}
+          </tbody>
+        </ReportCard>
+      )}
+
+      {fin && view === "reimbursements" && (
+        <ReportCard title={t("fin.reimbTitle")} description={t("fin.reimbHint")} empty={fin.reimbursements.length === 0} emptyText={t("fin.reimbEmpty")}>
+          <thead>
+            <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
+              <th className="px-4 py-2.5 text-left font-medium">{t("driver")}</th>
+              <th className="px-3 py-2.5 text-right font-medium">{t("fin.receipts")}</th>
+              <th className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">{t("fin.oldest")}</th>
+              <th className="px-4 py-2.5 text-right font-medium">{t("fin.owed")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fin.reimbursements.map((r) => (
+              <tr key={r.driver} className="border-b last:border-0 hover:bg-muted/40">
+                <td className="px-4 py-2 font-medium">{r.driver}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{r.count}</td>
+                <td className="hidden px-3 py-2 text-right text-muted-foreground sm:table-cell">{formatDate(r.oldest, "en")}</td>
+                <td className="px-4 py-2 text-right font-semibold tabular-nums">{formatUsd(r.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </ReportCard>
+      )}
+
+      {perf && view === "lanes" && (
         <>
           {best && (
             <div className="mb-4 grid gap-3 sm:grid-cols-3">
@@ -168,7 +277,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         </>
       )}
 
-      {view === "brokers" && (
+      {perf && view === "brokers" && (
         <ReportCard title={t("views.brokers")} description={t("brokersHint")} empty={perf.brokers.length === 0} emptyText={t("empty")}>
           <thead>
             <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
@@ -204,7 +313,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         </ReportCard>
       )}
 
-      {view === "drivers" && (
+      {perf && view === "drivers" && (
         <ReportCard title={t("views.drivers")} description={t("driversHint")} empty={perf.drivers.length === 0} emptyText={t("empty")}>
           <thead>
             <tr className="border-b bg-muted/40 text-xs text-muted-foreground">

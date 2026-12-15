@@ -818,7 +818,11 @@
       "lanes": "Lanes",
       "brokers": "Brokers",
       "drivers": "Drivers",
-      "aging": "Receivables aging"
+      "aging": "Receivables aging",
+      "trucks": "By truck",
+      "categories": "By category",
+      "fuel": "Fuel by state",
+      "reimbursements": "Driver reimbursements"
     },
     "lanesHint": "{loads} loads in the period. Profit is the estimate frozen when each load was booked.",
     "brokersHint": "Rate quality and how fast each broker pays (freight entries of loads in the period).",
@@ -854,6 +858,35 @@
       "d61_90": "61–90 days",
       "d90": "90+ days",
       "total": "Total open"
+    },
+    "fin": {
+      "trucksTitle": "Result by truck",
+      "trucksHint": "Income and expenses recorded in the period for each truck. General company costs (office, insurance without a truck) appear as overhead.",
+      "truck": "Truck",
+      "overhead": "Overhead (no truck)",
+      "income": "Income",
+      "expense": "Expenses",
+      "result": "Result",
+      "biggestCost": "Biggest cost",
+      "categoriesTitle": "Where the money goes",
+      "categoriesHint": "Expenses by category in the period · total {total}.",
+      "category": "Category",
+      "amount": "Amount",
+      "share": "Share",
+      "fuelTitle": "Fuel by state (IFTA)",
+      "fuelHint": "Gallons and spend per state from approved fuel receipts — the basis for the quarterly IFTA return. Use the period filter for the quarter.",
+      "state": "State",
+      "gallons": "Gallons",
+      "spend": "Spend",
+      "ppg": "$/gal",
+      "receipts": "Receipts",
+      "noState": "State not read",
+      "missingGallons": "No gallons",
+      "reimbTitle": "Owed to drivers",
+      "reimbHint": "Out-of-pocket expenses already approved and not yet reimbursed (all periods). Mark them as paid in Transactions when you reimburse.",
+      "reimbEmpty": "No reimbursements pending.",
+      "oldest": "Oldest",
+      "owed": "Owed"
     }
   },
   "customers": {

@@ -818,7 +818,11 @@
       "lanes": "Rotas",
       "brokers": "Brokers",
       "drivers": "Motoristas",
-      "aging": "Recebíveis por idade"
+      "aging": "Recebíveis por idade",
+      "trucks": "Por caminhão",
+      "categories": "Por categoria",
+      "fuel": "Combustível por estado",
+      "reimbursements": "Reembolsos a motoristas"
     },
     "lanesHint": "{loads} cargas no período. O lucro é a estimativa congelada quando cada carga foi fechada.",
     "brokersHint": "Qualidade do frete e prazo de pagamento de cada broker (fretes das cargas do período).",
@@ -854,6 +858,35 @@
       "d61_90": "61–90 dias",
       "d90": "90+ dias",
       "total": "Total em aberto"
+    },
+    "fin": {
+      "trucksTitle": "Resultado por caminhão",
+      "trucksHint": "Receitas e despesas lançadas no período para cada caminhão. Custos gerais da empresa (escritório, seguro sem caminhão) aparecem como overhead.",
+      "truck": "Caminhão",
+      "overhead": "Overhead (sem caminhão)",
+      "income": "Receitas",
+      "expense": "Despesas",
+      "result": "Resultado",
+      "biggestCost": "Maior custo",
+      "categoriesTitle": "Para onde vai o dinheiro",
+      "categoriesHint": "Despesas por categoria no período · total {total}.",
+      "category": "Categoria",
+      "amount": "Valor",
+      "share": "Participação",
+      "fuelTitle": "Combustível por estado (IFTA)",
+      "fuelHint": "Galões e gasto por estado a partir dos recibos de combustível aprovados — base da declaração trimestral do IFTA. Use o filtro de período para o trimestre.",
+      "state": "Estado",
+      "gallons": "Galões",
+      "spend": "Gasto",
+      "ppg": "$/gal",
+      "receipts": "Recibos",
+      "noState": "Estado não lido",
+      "missingGallons": "Sem galões",
+      "reimbTitle": "A pagar aos motoristas",
+      "reimbHint": "Gastos pagos do bolso já aprovados e ainda não reembolsados (todos os períodos). Marque como pago em Lançamentos ao reembolsar.",
+      "reimbEmpty": "Nenhum reembolso pendente.",
+      "oldest": "Mais antigo",
+      "owed": "A pagar"
     }
   },
   "customers": {

@@ -818,7 +818,11 @@
       "lanes": "Rutas",
       "brokers": "Brokers",
       "drivers": "Choferes",
-      "aging": "Antigüedad de cuentas por cobrar"
+      "aging": "Antigüedad de cuentas por cobrar",
+      "trucks": "Por camión",
+      "categories": "Por categoría",
+      "fuel": "Combustible por estado",
+      "reimbursements": "Reembolsos a choferes"
     },
     "lanesHint": "{loads} cargas en el período. La ganancia es la estimación congelada al reservar cada carga.",
     "brokersHint": "Calidad de la tarifa y qué tan rápido paga cada broker (registros de flete de cargas del período).",
@@ -854,6 +858,35 @@
       "d61_90": "61–90 días",
       "d90": "90+ días",
       "total": "Total abierto"
+    },
+    "fin": {
+      "trucksTitle": "Resultado por camión",
+      "trucksHint": "Ingresos y gastos registrados en el periodo para cada camión. Los costos generales de la empresa (oficina, seguro sin camión) aparecen como overhead.",
+      "truck": "Camión",
+      "overhead": "Overhead (sin camión)",
+      "income": "Ingresos",
+      "expense": "Gastos",
+      "result": "Resultado",
+      "biggestCost": "Mayor costo",
+      "categoriesTitle": "A dónde va el dinero",
+      "categoriesHint": "Gastos por categoría en el periodo · total {total}.",
+      "category": "Categoría",
+      "amount": "Monto",
+      "share": "Participación",
+      "fuelTitle": "Combustible por estado (IFTA)",
+      "fuelHint": "Galones y gasto por estado según los recibos de combustible aprobados — base de la declaración trimestral del IFTA. Usa el filtro de periodo para el trimestre.",
+      "state": "Estado",
+      "gallons": "Galones",
+      "spend": "Gasto",
+      "ppg": "$/gal",
+      "receipts": "Recibos",
+      "noState": "Estado no leído",
+      "missingGallons": "Sin galones",
+      "reimbTitle": "Por pagar a los choferes",
+      "reimbHint": "Gastos pagados de su bolsillo ya aprobados y aún no reembolsados (todos los periodos). Márcalos como pagados en Transacciones al reembolsar.",
+      "reimbEmpty": "No hay reembolsos pendientes.",
+      "oldest": "Más antiguo",
+      "owed": "Por pagar"
     }
   },
   "customers": {
