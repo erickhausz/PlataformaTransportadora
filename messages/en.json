@@ -761,7 +761,9 @@
     "history": "Service history",
     "editTruck": "Edit truck",
     "dashboardAlert": "{overdue, plural, =0 {} one {# maintenance plan overdue} other {# maintenance plans overdue}}{both, select, yes { · } other {}}{dueSoon, plural, =0 {} one {# due soon} other {# due soon}}",
-    "dashboardAlertCta": "Open maintenance"
+    "dashboardAlertCta": "Open maintenance",
+    "defaultsAll": "Apply standard plans to all trucks",
+    "defaultsAllAdded": "{count, plural, =0 {All trucks already have the standard plans} one {# plan created} other {# plans created}}"
   },
   "cards": {
     "title": "Credit cards",
@@ -1121,7 +1123,9 @@
       "noneSent": "No receipts sent yet.",
       "receipt": "Receipt",
       "reason": "Reason: {reason}",
-      "receiptAutoApproved": "Receipt approved automatically ✓"
+      "receiptAutoApproved": "Receipt approved automatically ✓",
+      "odometerReminderTitle": "Send the odometer reading",
+      "odometerReminderBody": "No reading in over 7 days — it keeps oil changes and maintenance on schedule. Tap to enter it."
     },
     "dvir": {
       "sentWithDefects": "Inspection sent — the office got a maintenance alert.",
@@ -1323,7 +1327,16 @@
       "openMaintenance": "Maintenance",
       "resolvePlaceholder": "What was done (e.g. replaced tire at TA Amarillo)",
       "resolved": "Defect marked as fixed",
-      "resolve": "Mark fixed"
+      "resolve": "Mark fixed",
+      "stage": {
+        "open": "Open",
+        "inShop": "In the shop",
+        "inShopSince": "In the shop since {date}",
+        "resolved": "Resolved"
+      },
+      "sendToShop": "Send to shop",
+      "sentToShop": "Truck sent to the shop (out of service)",
+      "resolveViaReceipt": "When the shop receipt comes in through Reconciliation, pick this defect in \"Fixes DVIR defect\": it resolves the defect, records the cost and the truck goes back into service."
     },
     "validateTitle": "AI-extracted data — validate",
     "inbox": "Inbox · {count} pending",
@@ -1343,7 +1356,15 @@
         "FLEET": "(fleet card)",
         "OTHER": "(other)"
       }
-    }
+    },
+    "odometerField": "Odometer",
+    "odometerRead": "Read from the receipt",
+    "maintenanceLink": "Maintenance",
+    "planDone": "Preventive plan done",
+    "noPlan": "Not a preventive plan (repair)",
+    "defectFixed": "Fixes DVIR defect",
+    "noDefect": "No DVIR defect",
+    "maintenanceLinkHint": "Approving also records the service under Maintenance; the plan's next due date and the truck status update automatically."
   },
   "routeProof": {
     "title": "Driver app",

@@ -65,6 +65,7 @@ export async function listExpensesForReview(companyId: string) {
     confidence: (e.scan as { confidence?: number } | null)?.confidence ?? null,
     ...cardHints(e.scan as ScanHints | null, cardByLast4),
     duplicateOf: dupes.get(e.id) ?? null,
+    scannedOdometer: (e.scan as { odometer?: number | null } | null)?.odometer ?? null,
     createdAt: e.createdAt.toISOString(),
   });
   return {
@@ -137,6 +138,7 @@ export async function listOpenDefects(companyId: string) {
     photos: r.photoPaths.length,
     odometer: r.odometer,
     createdAt: r.createdAt.toISOString(),
+    inShopAt: r.inShopAt?.toISOString() ?? null,
   }));
 }
 
@@ -158,3 +160,25 @@ function cardHints(scan: ScanHints | null, cardByLast4: Map<string, string>) {
     suggestedPaidBy: !last4 ? null : companyCard ? ("COMPANY_CARD" as const) : ("DRIVER" as const),
   };
 }
+
+/**
+ * Para ligar uma nota de oficina/pneus à manutenção: planos preventivos e defeitos de DVIR
+ * em aberto de cada caminhão (a tela mostra só os do caminhão escolhido).
+ */
+export async function listMaintenanceLinks(companyId: string) {
+  const [plans, defects] = await Promise.all([
+    db.maintenanceSchedule.findMany({ where: { companyId, active: true }, select: { id: true, truckId: true, name: true }, orderBy: { name: "asc" } }),
+    db.dvirInspection.findMany({
+      where: { companyId, hasDefects: true, resolvedAt: null },
+      select: { id: true, truckId: true, notes: true, createdAt: true, inShopAt: true },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+  return {
+    plans: plans.map((p) => ({ id: p.id, truckId: p.truckId, name: p.name })),
+    defects: defects
+      .filter((d) => d.truckId)
+      .map((d) => ({ id: d.id, truckId: d.truckId!, label: `${d.createdAt.toISOString().slice(0, 10)} · ${(d.notes ?? "").slice(0, 60)}`, inShop: !!d.inShopAt })),
+  };
+}
+export type MaintenanceLinks = Awaited<ReturnType<typeof listMaintenanceLinks>>;

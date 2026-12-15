@@ -35,6 +35,8 @@ export type ReceiptScan = {
   paymentType: "CREDIT" | "DEBIT" | "CASH" | "FLEET" | "OTHER" | null;
   /** Combustível: diesel entra no IFTA; gasolina/DEF não. Bomba pré-paga costuma vir sem galões. */
   fuelType: "DIESEL" | "GASOLINE" | "DEF" | "UNKNOWN" | null;
+  /** Odômetro impresso no recibo (postos de caminhão e oficinas costumam pedir): mantém a manutenção por milhas em dia. */
+  odometer: number | null;
 };
 
 // gemini-2.5-flash não está mais disponível para contas novas; GEMINI_MODEL permite trocar sem deploy de código
@@ -55,6 +57,7 @@ const schema: ResponseSchema = {
     confidence: { type: SchemaType.NUMBER, nullable: true, description: "0 to 1, how legible and certain the extraction is" },
     cardLast4: { type: SchemaType.STRING, nullable: true, description: "Last 4 digits of the payment card as printed (e.g. ************5450 → 5450)" },
     paymentType: { type: SchemaType.STRING, format: "enum", nullable: true, enum: ["CREDIT", "DEBIT", "CASH", "FLEET", "OTHER"], description: "FLEET for fleet cards (Comdata, EFS, WEX, TCH, Fleet One)" },
+    odometer: { type: SchemaType.NUMBER, nullable: true, description: "Vehicle odometer/mileage printed on the receipt (ODOM, MILEAGE, HUB), in miles. Null if absent" },
     fuelType: { type: SchemaType.STRING, format: "enum", nullable: true, enum: ["DIESEL", "GASOLINE", "DEF", "UNKNOWN"], description: "Only for fuel receipts. UNKNOWN when the receipt just says 'Fuel Sale' without product" },
   },
   required: ["category", "isFuel"],
@@ -69,6 +72,7 @@ Extract the fields of the JSON schema. Rules:
 - For fuel, read the state from the station address and report gallons and price per gallon of DIESEL only.
 - Prepaid pump receipts often show only "Fuel Sale $100.00" with no gallons: then gallons and pricePerGallon must be null and fuelType UNKNOWN.
 - Windshield washer fluid, wipers, oil, straps, cleaning supplies → PARTS_SUPPLIES (not FUEL).
+- odometer: only if the receipt prints the truck mileage (ODOMETER, ODOM, MILEAGE, HUB MILES); never use unit or pump numbers.
 - cardLast4: the last 4 digits of the masked card number. paymentType: DEBIT/CREDIT as printed; FLEET for Comdata, EFS, WEX, TCH, Fleet One.
 - Dates as YYYY-MM-DD. Unknown values must be null. Never invent numbers.`;
 
@@ -105,6 +109,10 @@ function clean(raw: Record<string, unknown>): ReceiptScan {
     confidence: typeof raw.confidence === "number" ? Math.max(0, Math.min(1, raw.confidence)) : null,
     cardLast4: typeof raw.cardLast4 === "string" && /^\d{4}$/.test(raw.cardLast4.trim().slice(-4)) ? raw.cardLast4.trim().slice(-4) : null,
     paymentType: ["CREDIT", "DEBIT", "CASH", "FLEET", "OTHER"].includes(String(raw.paymentType)) ? (raw.paymentType as ReceiptScan["paymentType"]) : null,
+    odometer: (() => {
+      const o = Math.round(Number(raw.odometer));
+      return Number.isFinite(o) && o > 1000 && o < 3_000_000 ? o : null;
+    })(),
     fuelType: isFuel ? (["DIESEL", "GASOLINE", "DEF", "UNKNOWN"].includes(String(raw.fuelType)) ? (raw.fuelType as ReceiptScan["fuelType"]) : "UNKNOWN") : null,
   };
 }

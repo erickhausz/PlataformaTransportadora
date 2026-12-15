@@ -4,7 +4,7 @@ import { requirePermission } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { db } from "@/lib/db";
 import { cn } from "@/lib/utils";
-import { listDetention, listExpensesForReview, listOpenDefects } from "@/server/queries/reconciliation";
+import { listDetention, listExpensesForReview, listMaintenanceLinks, listOpenDefects } from "@/server/queries/reconciliation";
 import { PageHeader } from "@/components/shared/page-header";
 import { ExpenseReview } from "@/components/reconciliation/expense-review";
 import { DetentionList, DefectList } from "@/components/reconciliation/alerts";
@@ -23,12 +23,13 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const available = TABS.filter((tb) => (tb !== "expenses" || finance) && (tb !== "detention" || FEATURES.loads));
   const tab: Tab = (available as readonly string[]).includes(raw ?? "") ? (raw as Tab) : available[0];
 
-  const [t, expenses, detention, defects, trucks] = await Promise.all([
+  const [t, expenses, detention, defects, trucks, links] = await Promise.all([
     getTranslations("reconciliation"),
     finance ? listExpensesForReview(user.companyId) : null,
     listDetention(user.companyId),
     listOpenDefects(user.companyId),
     db.truck.findMany({ where: { companyId: user.companyId }, select: { id: true, unitNumber: true }, orderBy: { unitNumber: "asc" } }),
+    listMaintenanceLinks(user.companyId),
   ]);
   const counts: Record<Tab, number> = { expenses: expenses?.pending.length ?? 0, detention: detention.filter((d) => !d.detentionBilled).length, dvir: defects.length };
 
@@ -54,6 +55,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
           pending={expenses.pending}
           recent={expenses.recent}
           trucks={trucks.map((x) => ({ id: x.id, label: x.unitNumber }))}
+          links={links}
           canWrite={can(user.role, "finance:write")}
         />
       )}

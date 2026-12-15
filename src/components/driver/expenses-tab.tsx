@@ -21,7 +21,7 @@ const US_STATES =
 type Expense = { id: string; status: "PENDING_REVIEW" | "APPROVED" | "REJECTED"; paidBy: "COMPANY_CARD" | "DRIVER"; amount: number | null; vendor: string | null; date: string | null; rejectionReason: string | null; createdAt: string };
 type Log = { id: string; type: "ODOMETER_START" | "ODOMETER_END" | "STATE_ENTRY"; odometer: number | null; state: string | null; at: string };
 
-export function ExpensesTab({ truck, expenses, logs }: { truck: { unitNumber: string; odometer: number | null } | null; expenses: Expense[]; logs: Log[] }) {
+export function ExpensesTab({ truck, expenses, logs, odometerStale = false }: { truck: { unitNumber: string; odometer: number | null } | null; expenses: Expense[]; logs: Log[]; odometerStale?: boolean }) {
   const t = useTranslations("driverApp.expenses");
   const tu = useTranslations("driverApp.upload");
   const tAll = useTranslations();
@@ -100,6 +100,15 @@ export function ExpensesTab({ truck, expenses, logs }: { truck: { unitNumber: st
 
   return (
     <div className="grid gap-3">
+      {odometerStale && (
+        <a href="#odometer" className="flex items-center gap-3 rounded-2xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm">
+          <Gauge className="size-6 shrink-0 text-amber-600" />
+          <span className="flex-1">
+            <span className="block font-semibold">{t("odometerReminderTitle")}</span>
+            <span className="block text-xs text-muted-foreground">{t("odometerReminderBody")}</span>
+          </span>
+        </a>
+      )}
       {/* Recibo: ação principal da aba */}
       <Card className="gap-3 py-4">
         <CardContent className="grid gap-3 px-4">
@@ -137,7 +146,7 @@ export function ExpensesTab({ truck, expenses, logs }: { truck: { unitNumber: st
       </Card>
 
       {/* Odômetro e estado (IFTA) */}
-      <Card className="gap-3 py-4">
+      <Card id="odometer" className="scroll-mt-20 gap-3 py-4">
         <CardHeader className="px-4">
           <CardTitle className="flex items-center gap-2 text-base">
             <Gauge className="size-4" /> {t("odometer")}

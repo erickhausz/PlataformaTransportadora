@@ -761,7 +761,9 @@
     "history": "Histórico de serviços",
     "editTruck": "Editar caminhão",
     "dashboardAlert": "{overdue, plural, =0 {} one {# plano de manutenção vencido} other {# planos de manutenção vencidos}}{both, select, yes { · } other {}}{dueSoon, plural, =0 {} one {# vence em breve} other {# vencem em breve}}",
-    "dashboardAlertCta": "Abrir manutenção"
+    "dashboardAlertCta": "Abrir manutenção",
+    "defaultsAll": "Aplicar planos padrão em todos os caminhões",
+    "defaultsAllAdded": "{count, plural, =0 {Todos os caminhões já têm os planos padrão} one {# plano criado} other {# planos criados}}"
   },
   "cards": {
     "title": "Cartões de crédito",
@@ -1121,7 +1123,9 @@
       "noneSent": "Nenhum recibo enviado ainda.",
       "receipt": "Recibo",
       "reason": "Motivo: {reason}",
-      "receiptAutoApproved": "Recibo aprovado automaticamente ✓"
+      "receiptAutoApproved": "Recibo aprovado automaticamente ✓",
+      "odometerReminderTitle": "Informe o odômetro",
+      "odometerReminderBody": "Mais de 7 dias sem leitura — é o que mantém troca de óleo e manutenção em dia. Toque para informar."
     },
     "dvir": {
       "sentWithDefects": "Inspeção enviada — o escritório recebeu alerta de manutenção.",
@@ -1323,7 +1327,16 @@
       "openMaintenance": "Manutenção",
       "resolvePlaceholder": "O que foi feito (ex.: pneu trocado no TA de Amarillo)",
       "resolved": "Defeito marcado como resolvido",
-      "resolve": "Marcar resolvido"
+      "resolve": "Marcar resolvido",
+      "stage": {
+        "open": "Aberto",
+        "inShop": "Na oficina",
+        "inShopSince": "Na oficina desde {date}",
+        "resolved": "Resolvido"
+      },
+      "sendToShop": "Enviar para oficina",
+      "sentToShop": "Caminhão enviado para a oficina (fora de operação)",
+      "resolveViaReceipt": "Quando a nota da oficina chegar pela Conciliação, escolha este defeito em \"Resolve defeito do DVIR\": o defeito é resolvido, o custo fica registrado e o caminhão volta à operação."
     },
     "validateTitle": "Dados lidos pela IA — valide",
     "inbox": "Caixa de entrada · {count} pendentes",
@@ -1343,7 +1356,15 @@
         "FLEET": "(cartão de frota)",
         "OTHER": "(outro)"
       }
-    }
+    },
+    "odometerField": "Odômetro",
+    "odometerRead": "Lido do recibo",
+    "maintenanceLink": "Manutenção",
+    "planDone": "Plano preventivo realizado",
+    "noPlan": "Não é plano preventivo (reparo)",
+    "defectFixed": "Resolve defeito do DVIR",
+    "noDefect": "Nenhum defeito do DVIR",
+    "maintenanceLinkHint": "Ao aprovar, o serviço também entra na Manutenção; o próximo vencimento do plano e o status do caminhão se atualizam sozinhos."
   },
   "routeProof": {
     "title": "App do motorista",

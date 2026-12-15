@@ -861,20 +861,23 @@ enum InspectionKind {
 
 /// DVIR (Driver Vehicle Inspection Report). Itens com defeito geram alerta no escritório.
 model DvirInspection {
-  id           String         @id @default(cuid())
-  companyId    String
-  driverId     String
-  truckId      String?
-  trailerId    String?
-  kind         InspectionKind
-  items        Json // { brakes: "OK" | "DEFECT", ... }
-  hasDefects   Boolean        @default(false)
-  notes        String?
-  photoPaths   String[] // bucket "documents": {companyId}/dvir/{uuid}.{ext}
-  odometer     Int?
-  createdAt    DateTime       @default(now())
-  resolvedAt   DateTime?
-  resolvedNote String?
+  id                  String         @id @default(cuid())
+  companyId           String
+  driverId            String
+  truckId             String?
+  trailerId           String?
+  kind                InspectionKind
+  items               Json // { brakes: "OK" | "DEFECT", ... }
+  hasDefects          Boolean        @default(false)
+  notes               String?
+  photoPaths          String[] // bucket "documents": {companyId}/dvir/{uuid}.{ext}
+  odometer            Int?
+  createdAt           DateTime       @default(now())
+  resolvedAt          DateTime?
+  resolvedNote        String?
+  // Ordem de serviço do defeito: aberto → na oficina (inShopAt) → resolvido, ligado ao reparo pago
+  inShopAt            DateTime?
+  maintenanceRecordId String?        @unique
 
   company Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   driver  Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)

@@ -66,15 +66,47 @@ export async function deleteVehicleDocument(id: string): Promise<ActionResult> {
 export async function resolveInspection(id: string, note: string): Promise<ActionResult> {
   return runAction(async () => {
     const user = await assertPermission("fleet:write");
-    const res = await db.dvirInspection.updateMany({
-      where: { id, companyId: user.companyId, resolvedAt: null },
-      data: { resolvedAt: new Date(), resolvedNote: note.trim().slice(0, 500) || null },
+    const insp = await db.dvirInspection.findFirst({ where: { id, companyId: user.companyId, resolvedAt: null } });
+    if (!insp) return { ok: false, error: "validation.invalid" };
+    await db.$transaction(async (tx) => {
+      await tx.dvirInspection.update({ where: { id }, data: { resolvedAt: new Date(), resolvedNote: note.trim().slice(0, 500) || null } });
+      if (insp.truckId) await releaseTruckIfClear(tx, insp.truckId);
     });
-    if (!res.count) return { ok: false, error: "validation.invalid" };
-    revalidatePath("/reconciliation");
-    revalidatePath("/", "layout");
+    revalidateMaintenance();
     return { ok: true };
   });
+}
+
+/**
+ * Ordem de serviço do defeito: manda o caminhão para a oficina (sai de operação).
+ * Ele volta sozinho quando o último defeito em aberto for resolvido.
+ */
+export async function sendDefectToShop(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    const user = await assertPermission("fleet:write");
+    const insp = await db.dvirInspection.findFirst({ where: { id, companyId: user.companyId, resolvedAt: null } });
+    if (!insp) return { ok: false, error: "validation.invalid" };
+    await db.$transaction(async (tx) => {
+      await tx.dvirInspection.update({ where: { id }, data: { inShopAt: insp.inShopAt ?? new Date() } });
+      if (insp.truckId) await tx.truck.update({ where: { id: insp.truckId }, data: { status: "IN_SHOP" } });
+    });
+    revalidateMaintenance();
+    return { ok: true };
+  });
+}
+
+/** Caminhão na oficina volta a ACTIVE quando não sobra defeito de DVIR em aberto. */
+async function releaseTruckIfClear(tx: Prisma.TransactionClient, truckId: string) {
+  const open = await tx.dvirInspection.count({ where: { truckId, hasDefects: true, resolvedAt: null } });
+  if (open) return;
+  await tx.truck.updateMany({ where: { id: truckId, status: "IN_SHOP" }, data: { status: "ACTIVE" } });
+}
+
+function revalidateMaintenance() {
+  revalidatePath("/reconciliation");
+  revalidatePath("/maintenance", "layout");
+  revalidatePath("/dispatch");
+  revalidatePath("/", "layout");
 }
 
 // ─── Conciliação dos gastos do motorista ────────────────────────
@@ -90,6 +122,10 @@ const approveSchema = z.object({
   state: z.string().regex(/^[A-Z]{2}$/).nullable(),
   gallons: z.number().positive().nullable(),
   pricePerGallon: z.number().positive().nullable(),
+  // Nota de oficina/pneus: vira registro de manutenção (plano cumprido, defeito resolvido, odômetro)
+  scheduleId: z.string().nullable().default(null),
+  inspectionId: z.string().nullable().default(null),
+  odometer: z.number().int().min(0).max(3_000_000).nullable().default(null),
 });
 
 /**
@@ -109,6 +145,15 @@ export async function approveExpense(id: string, input: z.input<typeof approveSc
     const date = new Date(`${d.date}T00:00:00Z`);
     const fuel = d.category === "FUEL";
     const driverPaid = d.paidBy === "DRIVER";
+    const isMaintenance = d.category === "REPAIRS_MAINTENANCE" || d.category === "TIRES";
+    if (d.scheduleId && !(d.truckId && (await db.maintenanceSchedule.count({ where: { id: d.scheduleId, truckId: d.truckId, companyId: user.companyId } })))) {
+      return { ok: false, error: "validation.invalid" };
+    }
+    const inspection = d.inspectionId
+      ? await db.dvirInspection.findFirst({ where: { id: d.inspectionId, companyId: user.companyId, truckId: d.truckId ?? undefined, resolvedAt: null } })
+      : null;
+    if (d.inspectionId && !inspection) return { ok: false, error: "validation.invalid" };
+    const truck = d.truckId ? await db.truck.findFirst({ where: { id: d.truckId }, select: { odometer: true } }) : null;
     await db.$transaction(async (tx) => {
       const t = await tx.transaction.create({
         data: {
@@ -155,7 +200,42 @@ export async function approveExpense(id: string, input: z.input<typeof approveSc
           transactionId: t.id,
         },
       });
+
+      // Oficina/pneus com caminhão: lança o serviço na manutenção sem digitar de novo
+      if (isMaintenance && d.truckId) {
+        const record = await tx.maintenanceRecord.create({
+          data: {
+            companyId: user.companyId,
+            truckId: d.truckId,
+            scheduleId: d.scheduleId,
+            transactionId: t.id,
+            date,
+            odometer: d.odometer,
+            type: d.category === "TIRES" ? "TIRES" : d.scheduleId ? "PREVENTIVE" : "REPAIR",
+            description: d.description,
+            vendor: d.vendor,
+            cost: d.amount,
+            // Tempo parado: da ida para a oficina até a nota do reparo
+            downtimeDays: inspection?.inShopAt ? Math.max(0, Math.round(((date.getTime() - inspection.inShopAt.getTime()) / 86_400_000) * 10) / 10) : null,
+          },
+        });
+        if (d.scheduleId) {
+          await tx.maintenanceSchedule.update({ where: { id: d.scheduleId }, data: { lastDoneAt: date, ...(d.odometer != null ? { lastDoneOdometer: d.odometer } : {}) } });
+        }
+        if (inspection) {
+          await tx.dvirInspection.update({
+            where: { id: inspection.id },
+            data: { resolvedAt: new Date(), resolvedNote: `${d.vendor ?? ""} ${d.description}`.trim().slice(0, 500), maintenanceRecordId: record.id },
+          });
+          await releaseTruckIfClear(tx, d.truckId);
+        }
+      }
+      // Odômetro lido no recibo (diesel ou oficina) atualiza o caminhão se for maior que o atual
+      if (d.truckId && d.odometer != null && (truck?.odometer == null || d.odometer > truck.odometer)) {
+        await tx.truck.update({ where: { id: d.truckId }, data: { odometer: d.odometer, odometerUpdatedAt: date } });
+      }
     });
+    if (isMaintenance || d.odometer != null) revalidateMaintenance();
     revalidatePath("/reconciliation");
     revalidatePath("/finance", "layout");
     revalidatePath("/dashboard");

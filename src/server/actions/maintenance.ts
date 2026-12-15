@@ -94,6 +94,24 @@ export async function addDefaultPlans(truckId: string, names: Record<string, str
   });
 }
 
+/** Aplica os planos padrão em todos os caminhões em operação de uma vez (sem duplicar pelo nome). */
+export async function addDefaultPlansToAll(names: Record<string, string>): Promise<ActionResult<{ count: number }>> {
+  return runAction(async () => {
+    const user = await assertPermission("fleet:write");
+    const trucks = await db.truck.findMany({ where: { companyId: user.companyId, status: { in: ["ACTIVE", "IN_SHOP"] } }, select: { id: true } });
+    const existing = await db.maintenanceSchedule.findMany({ where: { companyId: user.companyId }, select: { truckId: true, name: true } });
+    const has = new Set(existing.map((p) => `${p.truckId}|${p.name}`));
+    const data = trucks.flatMap((t) =>
+      DEFAULT_PLANS.map((p) => ({ ...p, name: names[p.key] ?? p.key }))
+        .filter((p) => !has.has(`${t.id}|${p.name}`))
+        .map((p) => ({ companyId: user.companyId, truckId: t.id, name: p.name, type: p.type, intervalMiles: p.intervalMiles, intervalDays: p.intervalDays })),
+    );
+    if (data.length) await db.maintenanceSchedule.createMany({ data });
+    revalidate();
+    return { ok: true, data: { count: data.length } };
+  });
+}
+
 // ─── Serviços executados ────────────────────────────────────────
 
 const recordSchema = z.object({

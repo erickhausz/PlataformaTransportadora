@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { AlarmClock, CheckCircle2, ExternalLink, Image as ImageIcon, Loader2, MapPin, ShieldAlert, Wrench } from "lucide-react";
 import { formatDuration } from "@/lib/detention";
-import { resolveInspection } from "@/server/actions/driver-admin";
+import { resolveInspection, sendDefectToShop } from "@/server/actions/driver-admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -77,7 +77,7 @@ export function DetentionList({ items }: { items: DetentionItem[] }) {
   );
 }
 
-type Defect = { id: string; kind: string; driver: string; truckId: string | null; truck: string | null; trailer: string | null; defects: string[]; notes: string | null; photos: number; odometer: number | null; createdAt: string };
+type Defect = { id: string; kind: string; driver: string; truckId: string | null; truck: string | null; trailer: string | null; defects: string[]; notes: string | null; photos: number; odometer: number | null; createdAt: string; inShopAt: string | null };
 
 /** Defeitos do DVIR em aberto: alerta crítico de manutenção até alguém registrar a solução. */
 export function DefectList({ items, canWrite }: { items: Defect[]; canWrite: boolean }) {
@@ -115,6 +115,17 @@ export function DefectList({ items, canWrite }: { items: Defect[]; canWrite: boo
               ))}
             </div>
             {d.notes && <p className="text-sm">“{d.notes}”</p>}
+            {/* Ordem de serviço: aberto → na oficina → resolvido */}
+            <ol className="flex flex-wrap items-center gap-1.5 text-xs">
+              <li className="rounded-full bg-rose-500/10 px-2 py-0.5 font-semibold text-rose-700 dark:text-rose-400">{t("stage.open")}</li>
+              <li className="text-muted-foreground">→</li>
+              <li className={d.inShopAt ? "rounded-full bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-700 dark:text-amber-400" : "text-muted-foreground"}>
+                {d.inShopAt ? t("stage.inShopSince", { date: new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium" }).format(new Date(d.inShopAt)) }) : t("stage.inShop")}
+              </li>
+              <li className="text-muted-foreground">→</li>
+              <li className="text-muted-foreground">{t("stage.resolved")}</li>
+            </ol>
+            <p className="text-xs text-muted-foreground">{t("resolveViaReceipt")}</p>
             <div className="flex flex-wrap items-center gap-2">
               {Array.from({ length: d.photos }, (_, i) => (
                 <Button key={i} size="sm" variant="outline" onClick={() => setPhoto({ id: d.id, i })}>
@@ -129,6 +140,25 @@ export function DefectList({ items, canWrite }: { items: Defect[]; canWrite: boo
                 </Button>
               )}
             </div>
+            {canWrite && !d.inShopAt && d.truckId && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="justify-self-start"
+                disabled={pending}
+                onClick={() =>
+                  start(async () => {
+                    const res = await sendDefectToShop(d.id);
+                    if (res.ok) {
+                      toast.success(t("sentToShop"));
+                      router.refresh();
+                    } else toast.error(tAll(res.error as never));
+                  })
+                }
+              >
+                <Wrench /> {t("sendToShop")}
+              </Button>
+            )}
             {canWrite && (
               <div className="flex gap-2">
                 <Input placeholder={t("resolvePlaceholder")} value={notes[d.id] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, [d.id]: e.target.value }))} />

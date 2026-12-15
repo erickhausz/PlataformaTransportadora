@@ -27,7 +27,7 @@ export const getDriverContext = cache(async (driver: DriverSession) => {
 
   const truckId = route?.truckId ?? driver.defaultTruckId;
   const [truck, trailer] = await Promise.all([
-    truckId ? db.truck.findFirst({ where: { id: truckId, companyId: driver.companyId }, select: { id: true, unitNumber: true, odometer: true, make: true, model: true } }) : null,
+    truckId ? db.truck.findFirst({ where: { id: truckId, companyId: driver.companyId }, select: { id: true, unitNumber: true, odometer: true, odometerUpdatedAt: true, make: true, model: true } }) : null,
     route?.trailerId ? db.trailer.findFirst({ where: { id: route.trailerId, companyId: driver.companyId }, select: { id: true, unitNumber: true } }) : null,
   ]);
 

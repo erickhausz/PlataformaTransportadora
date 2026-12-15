@@ -9,7 +9,7 @@ import { ChevronRight, Gauge, ListPlus, Loader2, MoreHorizontal, Pencil, Plus, T
 import { formatDateShort, formatNumber, formatRate, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { MaintenanceRecordView, PlanView, TruckMaintenanceView } from "@/server/queries/maintenance";
-import { addDefaultPlans, deletePlan, deleteRecord, updateOdometer } from "@/server/actions/maintenance";
+import { addDefaultPlans, addDefaultPlansToAll, deletePlan, deleteRecord, updateOdometer } from "@/server/actions/maintenance";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -258,7 +258,8 @@ export function MaintenanceOverview({
   return (
     <>
       {canWrite && (
-        <div className="mb-4 flex justify-end">
+        <div className="mb-4 flex flex-wrap justify-end gap-2">
+          <ApplyDefaultsAll />
           <Button size="lg" onClick={() => setRecording({})}>
             <Plus /> {t("recordService")}
           </Button>
@@ -469,5 +470,32 @@ export function TruckMaintenance({
       {recording && <RecordDialog trucks={toOptions([truck])} initial={recording} onClose={() => setRecording(null)} />}
       {planEditing && <PlanDialog truckId={truck.id} plan={planEditing === "new" ? undefined : planEditing} onClose={() => setPlanEditing(null)} />}
     </>
+  );
+}
+
+/** Planos padrão (PM-A, PM-B, inspeção anual DOT, rodízio de pneus) em todos os caminhões de uma vez. */
+function ApplyDefaultsAll() {
+  const t = useTranslations("maintenance");
+  const tAll = useTranslations();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const names = { pmA: t("defaults.pmA"), pmB: t("defaults.pmB"), dot: t("defaults.dot"), tires: t("defaults.tires") };
+  return (
+    <Button
+      size="lg"
+      variant="outline"
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          const res = await addDefaultPlansToAll(names);
+          if (res.ok) {
+            toast.success(t("defaultsAllAdded", { count: res.data?.count ?? 0 }));
+            router.refresh();
+          } else toast.error(tAll(res.error as never));
+        })
+      }
+    >
+      {pending ? <Loader2 className="animate-spin" /> : <ListPlus />} {t("defaultsAll")}
+    </Button>
   );
 }

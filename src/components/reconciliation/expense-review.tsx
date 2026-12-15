@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { formatUsd } from "@/lib/format";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/categories";
 import { approveExpense, rejectExpense } from "@/server/actions/driver-admin";
-import type { ReviewExpense } from "@/server/queries/reconciliation";
+import type { MaintenanceLinks, ReviewExpense } from "@/server/queries/reconciliation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -81,7 +81,7 @@ function ReceiptPane({ expense }: { expense: ReviewExpense }) {
   );
 }
 
-function ReviewForm({ expense, trucks, canWrite, onDone }: { expense: ReviewExpense; trucks: Opt[]; canWrite: boolean; onDone: () => void }) {
+function ReviewForm({ expense, trucks, links, canWrite, onDone }: { expense: ReviewExpense; trucks: Opt[]; links: MaintenanceLinks; canWrite: boolean; onDone: () => void }) {
   const t = useTranslations("reconciliation");
   const te = useTranslations("enums.category");
   const tAll = useTranslations();
@@ -99,10 +99,16 @@ function ReviewForm({ expense, trucks, canWrite, onDone }: { expense: ReviewExpe
     state: expense.state ?? "",
     gallons: expense.gallons ? String(expense.gallons) : "",
     pricePerGallon: expense.pricePerGallon ? String(expense.pricePerGallon) : "",
+    odometer: expense.scannedOdometer ? String(expense.scannedOdometer) : "",
+    scheduleId: NONE,
+    inspectionId: NONE,
   });
   const [reason, setReason] = useState("");
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const fuel = f.category === "FUEL";
+  const maintenance = f.category === "REPAIRS_MAINTENANCE" || f.category === "TIRES";
+  const truckPlans = links.plans.filter((p) => p.truckId === f.truckId);
+  const truckDefects = links.defects.filter((d) => d.truckId === f.truckId);
 
   const finish = (res: { ok: boolean; error?: string }, msg: string) => {
     if (res.ok) {
@@ -127,6 +133,9 @@ function ReviewForm({ expense, trucks, canWrite, onDone }: { expense: ReviewExpe
           state: fuel && /^[A-Za-z]{2}$/.test(f.state) ? f.state.toUpperCase() : null,
           gallons: fuel ? num(f.gallons) : null,
           pricePerGallon: fuel ? num(f.pricePerGallon) : null,
+          odometer: f.odometer ? Math.round(Number(f.odometer)) : null,
+          scheduleId: maintenance && f.scheduleId !== NONE ? f.scheduleId : null,
+          inspectionId: maintenance && f.inspectionId !== NONE ? f.inspectionId : null,
         }),
         t(f.paidBy === "DRIVER" ? "approvedReimburse" : "approved"),
       );
@@ -202,7 +211,7 @@ function ReviewForm({ expense, trucks, canWrite, onDone }: { expense: ReviewExpe
             <Input id="rc-desc" value={f.description} onChange={(e) => set("description")(e.target.value)} />
           </Field>
           <Field name="rc-truck" label={t("truck")}>
-            <Select value={f.truckId} onValueChange={set("truckId")}>
+            <Select value={f.truckId} onValueChange={(v) => setF((x) => ({ ...x, truckId: v, scheduleId: NONE, inspectionId: NONE }))}>
               <SelectTrigger id="rc-truck" className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -216,6 +225,49 @@ function ReviewForm({ expense, trucks, canWrite, onDone }: { expense: ReviewExpe
               </SelectContent>
             </Select>
           </Field>
+          {(fuel || maintenance) && (
+            <Field name="rc-odometer" label={t("odometerField")} hint={expense.scannedOdometer ? t("odometerRead") : undefined}>
+              <NumberInput id="rc-odometer" step="1" suffix="mi" value={f.odometer} onChange={(e) => set("odometer")(e.target.value)} />
+            </Field>
+          )}
+          {maintenance && f.truckId !== NONE && (
+            <div className="grid gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:col-span-2">
+              <p className="kpi-label text-[10px]">{t("maintenanceLink")}</p>
+              <Field name="rc-plan" label={t("planDone")}>
+                <Select value={f.scheduleId} onValueChange={set("scheduleId")}>
+                  <SelectTrigger id="rc-plan" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>{t("noPlan")}</SelectItem>
+                    {truckPlans.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              {truckDefects.length > 0 && (
+                <Field name="rc-defect" label={t("defectFixed")}>
+                  <Select value={f.inspectionId} onValueChange={set("inspectionId")}>
+                    <SelectTrigger id="rc-defect" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NONE}>{t("noDefect")}</SelectItem>
+                      {truckDefects.map((d) => (
+                        <SelectItem key={d.id} value={d.id}>
+                          {d.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )}
+              <p className="text-xs text-muted-foreground">{t("maintenanceLinkHint")}</p>
+            </div>
+          )}
           {fuel && (
             <>
               <Field name="rc-state" label={t("state")}>
@@ -251,7 +303,7 @@ function ReviewForm({ expense, trucks, canWrite, onDone }: { expense: ReviewExpe
   );
 }
 
-export function ExpenseReview({ pending, recent, trucks, canWrite }: { pending: ReviewExpense[]; recent: Recent[]; trucks: Opt[]; canWrite: boolean }) {
+export function ExpenseReview({ pending, recent, trucks, links, canWrite }: { pending: ReviewExpense[]; recent: Recent[]; trucks: Opt[]; links: MaintenanceLinks; canWrite: boolean }) {
   const t = useTranslations("reconciliation");
   const locale = useLocale();
   const [selectedId, setSelectedId] = useState<string | null>(pending[0]?.id ?? null);
@@ -318,6 +370,7 @@ export function ExpenseReview({ pending, recent, trucks, canWrite }: { pending: 
           key={selected.id}
           expense={selected}
           trucks={trucks}
+          links={links}
           canWrite={canWrite}
           onDone={() => setSelectedId(pending.find((e) => e.id !== selected.id)?.id ?? null)}
         />
