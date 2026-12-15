@@ -1327,7 +1327,23 @@
     },
     "validateTitle": "Datos extraídos por IA — validar",
     "inbox": "Bandeja · {count} pendientes",
-    "autoApproved": "Aprobado automáticamente"
+    "autoApproved": "Aprobado automáticamente",
+    "hints": {
+      "companyCard": "Tarjeta •••• {last4} {type} — tarjeta de la empresa: {card}.",
+      "personalCard": "La tarjeta •••• {last4} {type} no es de la empresa → probablemente es la tarjeta personal del chofer (reembolso). Si es de la empresa, regístrala en Tarjetas de crédito.",
+      "driverChose": "El chofer marcó “{choice}” en la app; la tarjeta del recibo indica otra cosa.",
+      "cash": "Pagado en efectivo → reembolsar al chofer.",
+      "noGallons": "Recibo de combustible sin galones (bomba prepagada). Ingresa los galones de la bomba o del estado de cuenta de la tarjeta de flota — el IFTA los exige.",
+      "gasoline": "Gasolina, no diésel: no cuenta para el IFTA.",
+      "duplicate": "Posible duplicado: el mismo monto ya está registrado ({match}).",
+      "payment": {
+        "CREDIT": "(crédito)",
+        "DEBIT": "(débito)",
+        "CASH": "(efectivo)",
+        "FLEET": "(tarjeta de flota)",
+        "OTHER": "(otro)"
+      }
+    }
   },
   "routeProof": {
     "title": "App del chofer",

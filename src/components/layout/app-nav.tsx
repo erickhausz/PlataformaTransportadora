@@ -7,6 +7,7 @@ import type { UserRole } from "@/generated/prisma/enums";
 import { can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { NAV } from "./nav-items";
+import { isNavVisible } from "@/lib/features";
 
 /**
  * Menu lateral em 3 grupos (Operação, Financeiro, Frota & Cadastros).
@@ -29,7 +30,7 @@ export function AppNav({
   return (
     <nav className="grid gap-5">
       {NAV.map((group) => {
-        const items = group.items.filter((i) => can(role, i.permission));
+        const items = group.items.filter((i) => can(role, i.permission) && isNavVisible(i.key));
         if (items.length === 0) return null;
         return (
           <div key={group.key} className="grid gap-0.5">

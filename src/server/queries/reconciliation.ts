@@ -15,7 +15,7 @@ export async function countOfficeAlerts(companyId: string, { finance }: { financ
 }
 
 export async function listExpensesForReview(companyId: string) {
-  const [pending, recent] = await Promise.all([
+  const [pending, recent, cards] = await Promise.all([
     db.driverExpense.findMany({
       where: { companyId, status: "PENDING_REVIEW" },
       include: { driver: { select: { firstName: true, lastName: true } }, truck: { select: { id: true, unitNumber: true } }, route: { select: { loadNumber: true } } },
@@ -27,7 +27,23 @@ export async function listExpensesForReview(companyId: string) {
       orderBy: { reviewedAt: "desc" },
       take: 15,
     }),
+    db.paymentCard.findMany({ where: { companyId, last4: { not: null } }, select: { name: true, last4: true } }),
   ]);
+  const cardByLast4 = new Map(cards.map((c) => [c.last4!.trim(), c.name]));
+
+  // Possível duplicidade: mesmo valor no mesmo dia (±1) já lançado ou enviado de novo pelo motorista
+  const dupes = new Map<string, string>();
+  for (const e of pending) {
+    if (e.amount === null || !e.date) continue;
+    const from = new Date(e.date.getTime() - DAY);
+    const to = new Date(e.date.getTime() + DAY);
+    const [tx, other] = await Promise.all([
+      db.transaction.findFirst({ where: { companyId, type: "EXPENSE", amount: e.amount, date: { gte: from, lte: to }, status: { not: "VOID" } }, select: { description: true, date: true } }),
+      db.driverExpense.findFirst({ where: { companyId, id: { not: e.id }, amount: e.amount, date: { gte: from, lte: to }, status: { not: "REJECTED" } }, select: { vendor: true, date: true } }),
+    ]);
+    const hit = tx ? `${tx.description} · ${tx.date.toISOString().slice(0, 10)}` : other ? `${other.vendor ?? "—"} · ${other.date?.toISOString().slice(0, 10) ?? ""}` : null;
+    if (hit) dupes.set(e.id, hit);
+  }
   const dto = (e: (typeof pending)[number]) => ({
     id: e.id,
     driverName: `${e.driver.firstName} ${e.driver.lastName}`,
@@ -47,6 +63,8 @@ export async function listExpensesForReview(companyId: string) {
     note: e.note,
     summary: (e.scan as { summary?: string } | null)?.summary ?? null,
     confidence: (e.scan as { confidence?: number } | null)?.confidence ?? null,
+    ...cardHints(e.scan as ScanHints | null, cardByLast4),
+    duplicateOf: dupes.get(e.id) ?? null,
     createdAt: e.createdAt.toISOString(),
   });
   return {
@@ -120,4 +138,23 @@ export async function listOpenDefects(companyId: string) {
     odometer: r.odometer,
     createdAt: r.createdAt.toISOString(),
   }));
+}
+
+type ScanHints = { cardLast4?: string | null; paymentType?: string | null; fuelType?: string | null };
+
+/**
+ * Pistas para a conciliação lidas do recibo. O final do cartão comparado com os cartões
+ * cadastrados diz se o gasto foi no cartão da empresa ou no cartão pessoal do motorista
+ * (que vira reembolso). Recibo sem final de cartão (dinheiro, foto cortada) fica sem pista.
+ */
+function cardHints(scan: ScanHints | null, cardByLast4: Map<string, string>) {
+  const last4 = scan?.cardLast4 ?? null;
+  const companyCard = last4 ? (cardByLast4.get(last4) ?? null) : null;
+  return {
+    cardLast4: last4,
+    paymentType: scan?.paymentType ?? null,
+    fuelType: scan?.fuelType ?? null,
+    companyCard,
+    suggestedPaidBy: !last4 ? null : companyCard ? ("COMPANY_CARD" as const) : ("DRIVER" as const),
+  };
 }

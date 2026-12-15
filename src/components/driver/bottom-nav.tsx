@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ClipboardCheck, FolderLock, Receipt, Route } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FEATURES } from "@/lib/features";
 
 const TABS = [
   { href: "/driver", key: "route", icon: Route },
@@ -19,8 +20,8 @@ export function DriverBottomNav() {
   const t = useTranslations("driverApp.tabs");
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.04)] backdrop-blur">
-      <ul className="mx-auto grid max-w-lg grid-cols-4 px-1">
-        {TABS.map((tab) => {
+      <ul className={cn("mx-auto grid max-w-lg px-1", FEATURES.loads ? "grid-cols-4" : "grid-cols-3")}>
+        {TABS.filter((tab) => FEATURES.loads || tab.key !== "route").map((tab) => {
           const active = tab.href === "/driver" ? pathname === "/driver" || pathname === "/driver/pod" : pathname.startsWith(tab.href);
           return (
             <li key={tab.href}>

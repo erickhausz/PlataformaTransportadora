@@ -30,6 +30,11 @@ export type ReceiptScan = {
   pricePerGallon: number | null;
   summary: string | null;
   confidence: number | null;
+  /** Últimos 4 dígitos do cartão impresso no recibo: diz se foi o cartão da empresa ou o pessoal do motorista. */
+  cardLast4: string | null;
+  paymentType: "CREDIT" | "DEBIT" | "CASH" | "FLEET" | "OTHER" | null;
+  /** Combustível: diesel entra no IFTA; gasolina/DEF não. Bomba pré-paga costuma vir sem galões. */
+  fuelType: "DIESEL" | "GASOLINE" | "DEF" | "UNKNOWN" | null;
 };
 
 // gemini-2.5-flash não está mais disponível para contas novas; GEMINI_MODEL permite trocar sem deploy de código
@@ -48,6 +53,9 @@ const schema: ResponseSchema = {
     pricePerGallon: { type: SchemaType.NUMBER, nullable: true, description: "Diesel price per gallon in USD" },
     summary: { type: SchemaType.STRING, nullable: true, description: "Short item summary, e.g. '115.4 gal Ultra Low Sulfur Diesel' or '2x Steer Tires Michelin + Alignment'" },
     confidence: { type: SchemaType.NUMBER, nullable: true, description: "0 to 1, how legible and certain the extraction is" },
+    cardLast4: { type: SchemaType.STRING, nullable: true, description: "Last 4 digits of the payment card as printed (e.g. ************5450 → 5450)" },
+    paymentType: { type: SchemaType.STRING, format: "enum", nullable: true, enum: ["CREDIT", "DEBIT", "CASH", "FLEET", "OTHER"], description: "FLEET for fleet cards (Comdata, EFS, WEX, TCH, Fleet One)" },
+    fuelType: { type: SchemaType.STRING, format: "enum", nullable: true, enum: ["DIESEL", "GASOLINE", "DEF", "UNKNOWN"], description: "Only for fuel receipts. UNKNOWN when the receipt just says 'Fuel Sale' without product" },
   },
   required: ["category", "isFuel"],
 };
@@ -59,6 +67,9 @@ Extract the fields of the JSON schema. Rules:
   TOLLS for toll roads; SCALE_FEES for CAT Scale/weigh tickets; LUMPER_FEES for unloading/lumper services; MEALS_PER_DIEM for restaurants/food;
   PARTS_SUPPLIES for parts, straps, tools, DEF purchased alone, supplies; otherwise OTHER_EXPENSE.
 - For fuel, read the state from the station address and report gallons and price per gallon of DIESEL only.
+- Prepaid pump receipts often show only "Fuel Sale $100.00" with no gallons: then gallons and pricePerGallon must be null and fuelType UNKNOWN.
+- Windshield washer fluid, wipers, oil, straps, cleaning supplies → PARTS_SUPPLIES (not FUEL).
+- cardLast4: the last 4 digits of the masked card number. paymentType: DEBIT/CREDIT as printed; FLEET for Comdata, EFS, WEX, TCH, Fleet One.
 - Dates as YYYY-MM-DD. Unknown values must be null. Never invent numbers.`;
 
 const US_STATES = new Set(
@@ -92,6 +103,9 @@ function clean(raw: Record<string, unknown>): ReceiptScan {
     pricePerGallon: ppg,
     summary: typeof raw.summary === "string" && raw.summary.trim() ? raw.summary.trim().slice(0, 200) : null,
     confidence: typeof raw.confidence === "number" ? Math.max(0, Math.min(1, raw.confidence)) : null,
+    cardLast4: typeof raw.cardLast4 === "string" && /^\d{4}$/.test(raw.cardLast4.trim().slice(-4)) ? raw.cardLast4.trim().slice(-4) : null,
+    paymentType: ["CREDIT", "DEBIT", "CASH", "FLEET", "OTHER"].includes(String(raw.paymentType)) ? (raw.paymentType as ReceiptScan["paymentType"]) : null,
+    fuelType: isFuel ? (["DIESEL", "GASOLINE", "DEF", "UNKNOWN"].includes(String(raw.fuelType)) ? (raw.fuelType as ReceiptScan["fuelType"]) : "UNKNOWN") : null,
   };
 }
 

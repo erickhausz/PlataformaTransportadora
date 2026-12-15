@@ -8,6 +8,7 @@ import { listDetention, listExpensesForReview, listOpenDefects } from "@/server/
 import { PageHeader } from "@/components/shared/page-header";
 import { ExpenseReview } from "@/components/reconciliation/expense-review";
 import { DetentionList, DefectList } from "@/components/reconciliation/alerts";
+import { FEATURES } from "@/lib/features";
 
 export const metadata = { title: "Reconciliation" };
 
@@ -18,7 +19,8 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const user = await requirePermission("fleet:read");
   const finance = can(user.role, "finance:read");
   const { tab: raw } = await searchParams;
-  const available = TABS.filter((tb) => tb !== "expenses" || finance);
+  // Detention é de cargas: some junto com o módulo de cargas
+  const available = TABS.filter((tb) => (tb !== "expenses" || finance) && (tb !== "detention" || FEATURES.loads));
   const tab: Tab = (available as readonly string[]).includes(raw ?? "") ? (raw as Tab) : available[0];
 
   const [t, expenses, detention, defects, trucks] = await Promise.all([

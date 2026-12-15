@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { can, type Permission } from "@/lib/permissions";
+import { FEATURES } from "@/lib/features";
 
 /**
  * Data Access Layer da sessão: toda página e Server Action passa por aqui.
@@ -26,7 +27,8 @@ export type CurrentUser = Awaited<ReturnType<typeof getCurrentUser>>;
 /** Para páginas: redireciona quem não tem permissão para a tela inicial do seu papel. */
 export async function requirePermission(permission: Permission) {
   const user = await getCurrentUser();
-  if (!can(user.role, permission)) redirect(can(user.role, "finance:read") ? "/dashboard" : "/analyzer");
+  // Sem o módulo de cargas, quem não vê o financeiro cai na conciliação (DVIR) em vez da calculadora
+  if (!can(user.role, permission)) redirect(can(user.role, "finance:read") ? "/dashboard" : FEATURES.loads ? "/analyzer" : "/reconciliation");
   return user;
 }
 

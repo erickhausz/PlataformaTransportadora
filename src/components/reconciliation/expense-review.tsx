@@ -93,7 +93,8 @@ function ReviewForm({ expense, trucks, canWrite, onDone }: { expense: ReviewExpe
     vendor: expense.vendor ?? "",
     description: expense.summary ?? expense.vendor ?? "",
     category: (expense.category ?? "FUEL") as string,
-    paidBy: expense.paidBy,
+    // O final do cartão lido no recibo vale mais que a escolha do motorista no app
+    paidBy: expense.suggestedPaidBy ?? expense.paidBy,
     truckId: expense.truckId ?? NONE,
     state: expense.state ?? "",
     gallons: expense.gallons ? String(expense.gallons) : "",
@@ -157,6 +158,7 @@ function ReviewForm({ expense, trucks, canWrite, onDone }: { expense: ReviewExpe
           )}
         </div>
         {expense.note && <p className="rounded-md bg-muted px-3 py-2 text-sm">“{expense.note}”</p>}
+        <ReceiptHints expense={expense} fuel={fuel} gallons={f.gallons} />
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("paidBy")}>
           {(["COMPANY_CARD", "DRIVER"] as const).map((p) => (
             <button
@@ -345,5 +347,45 @@ function RecentList({ recent, when }: { recent: Recent[]; when: (iso: string) =>
         </div>
       ))}
     </section>
+  );
+}
+
+/** Pistas lidas do recibo: cartão da empresa ou pessoal, combustível sem galões e possível duplicidade. */
+function ReceiptHints({ expense, fuel, gallons }: { expense: ReviewExpense; fuel: boolean; gallons: string }) {
+  const t = useTranslations("reconciliation.hints");
+  const tPaid = useTranslations("driverApp.expenses.paidByOptions");
+  const items: { tone: "good" | "warn" | "bad"; text: string }[] = [];
+
+  if (expense.cardLast4) {
+    const type = expense.paymentType ? t(`payment.${expense.paymentType}` as never) : "";
+    items.push(
+      expense.companyCard
+        ? { tone: "good", text: t("companyCard", { last4: expense.cardLast4, type, card: expense.companyCard }) }
+        : { tone: "warn", text: t("personalCard", { last4: expense.cardLast4, type }) },
+    );
+    if (expense.suggestedPaidBy && expense.suggestedPaidBy !== expense.paidBy) {
+      items.push({ tone: "warn", text: t("driverChose", { choice: tPaid(expense.paidBy) }) });
+    }
+  } else if (expense.paymentType === "CASH") {
+    items.push({ tone: "warn", text: t("cash") });
+  }
+  if (fuel && !Number(gallons)) items.push({ tone: "warn", text: t("noGallons") });
+  if (fuel && expense.fuelType === "GASOLINE") items.push({ tone: "warn", text: t("gasoline") });
+  if (expense.duplicateOf) items.push({ tone: "bad", text: t("duplicate", { match: expense.duplicateOf }) });
+  if (items.length === 0) return null;
+
+  const TONE = {
+    good: "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
+    warn: "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-300",
+    bad: "border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-300",
+  };
+  return (
+    <ul className="grid gap-1.5">
+      {items.map((i, n) => (
+        <li key={n} className={cn("rounded-md border px-3 py-1.5 text-xs", TONE[i.tone])}>
+          {i.text}
+        </li>
+      ))}
+    </ul>
   );
 }

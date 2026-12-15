@@ -1327,7 +1327,23 @@
     },
     "validateTitle": "Dados lidos pela IA — valide",
     "inbox": "Caixa de entrada · {count} pendentes",
-    "autoApproved": "Auto-aprovado"
+    "autoApproved": "Auto-aprovado",
+    "hints": {
+      "companyCard": "Cartão •••• {last4} {type} — cartão da empresa: {card}.",
+      "personalCard": "Cartão •••• {last4} {type} não é um cartão da empresa → provável cartão pessoal do motorista (reembolso). Se for da empresa, cadastre em Cartões de crédito.",
+      "driverChose": "O motorista marcou “{choice}” no app; o cartão do recibo indica outra coisa.",
+      "cash": "Pago em dinheiro → reembolsar o motorista.",
+      "noGallons": "Recibo de combustível sem galões (bomba pré-paga). Informe os galões da bomba ou do extrato do cartão de frota — o IFTA exige.",
+      "gasoline": "Gasolina, não diesel: não entra no IFTA.",
+      "duplicate": "Possível duplicidade: mesmo valor já lançado ({match}).",
+      "payment": {
+        "CREDIT": "(crédito)",
+        "DEBIT": "(débito)",
+        "CASH": "(dinheiro)",
+        "FLEET": "(cartão de frota)",
+        "OTHER": "(outro)"
+      }
+    }
   },
   "routeProof": {
     "title": "App do motorista",

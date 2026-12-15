@@ -74,9 +74,11 @@ export async function POST(request: NextRequest) {
     // Fast-track: gasto pequeno no cartão da empresa, lido com clareza, de categoria liberada
     const company = await db.company.findUniqueOrThrow({
       where: { id: driver.companyId },
-      select: { autoApproveSmallExpenses: true, autoApproveMaxAmount: true, autoApproveCategories: true },
+      select: { autoApproveSmallExpenses: true, autoApproveMaxAmount: true, autoApproveCategories: true, cards: { select: { last4: true } } },
     });
-    if (fastTrackEligible(scan, paidBy, company)) {
+    // Final do cartão no recibo que não bate com um cartão da empresa: vai para revisão humana
+    const cardMismatch = !!scan?.cardLast4 && !company.cards.some((c) => c.last4?.trim() === scan.cardLast4);
+    if (!cardMismatch && fastTrackEligible(scan, paidBy, company)) {
       const s = scan!;
       const date = new Date(`${s.date}T00:00:00Z`);
       const expense = await db.$transaction(async (tx) => {

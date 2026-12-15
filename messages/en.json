@@ -1327,7 +1327,23 @@
     },
     "validateTitle": "AI-extracted data — validate",
     "inbox": "Inbox · {count} pending",
-    "autoApproved": "Auto-approved"
+    "autoApproved": "Auto-approved",
+    "hints": {
+      "companyCard": "Card •••• {last4} {type} — company card: {card}.",
+      "personalCard": "Card •••• {last4} {type} isn't a company card → likely the driver's personal card (reimbursement). Register it under Credit cards if it belongs to the company.",
+      "driverChose": "The driver marked “{choice}” in the app; the card on the receipt says otherwise.",
+      "cash": "Paid in cash → reimburse the driver.",
+      "noGallons": "Fuel receipt without gallons (prepaid pump). Enter the gallons from the pump or fleet-card statement — IFTA needs them.",
+      "gasoline": "Gasoline, not diesel: doesn't count for IFTA.",
+      "duplicate": "Possible duplicate: same amount already recorded ({match}).",
+      "payment": {
+        "CREDIT": "(credit)",
+        "DEBIT": "(debit)",
+        "CASH": "(cash)",
+        "FLEET": "(fleet card)",
+        "OTHER": "(other)"
+      }
+    }
   },
   "routeProof": {
     "title": "Driver app",
