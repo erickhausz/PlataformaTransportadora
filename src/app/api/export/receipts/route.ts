@@ -25,7 +25,8 @@ export async function GET(request: NextRequest) {
   const from = sp.get("from") ?? "";
   const to = sp.get("to") ?? "";
   if (!isoRe.test(from) || !isoRe.test(to) || from > to) return NextResponse.json({ error: "invalid_period" }, { status: 400 });
-  const state = (sp.get("state") ?? "").toUpperCase();
+  const rawState = (sp.get("state") ?? "").toUpperCase();
+  const state = /^[A-Z]{2}$/.test(rawState) ? rawState : "";
 
   const where: Prisma.TransactionWhereInput = {
     companyId: user.companyId,

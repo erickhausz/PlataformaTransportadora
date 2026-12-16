@@ -58,7 +58,8 @@
     "settlements": "Liquidaciones de choferes",
     "operations": "Operaciones",
     "fleetAndSetup": "Flota y configuración",
-    "dispatch": "Tablero de despacho"
+    "dispatch": "Tablero de despacho",
+    "users": "Usuarios"
   },
   "header": {
     "theme": "Tema",
@@ -89,7 +90,23 @@
     "noAccount": "¿Carrier nuevo?",
     "signupDisabled": "El registro está deshabilitado. Pide acceso a tu administrador.",
     "emailTaken": "Este correo ya está registrado.",
-    "passwordHint": "Al menos 8 caracteres."
+    "passwordHint": "Al menos 12 caracteres — una frase corta es más fácil de recordar.",
+    "locked": "Demasiados intentos. Por seguridad, espera 15 minutos e inténtalo de nuevo — o restablece tu contraseña.",
+    "signupFailed": "No se pudo crear la cuenta con estos datos. Si ya tienes acceso, inicia sesión o restablece tu contraseña.",
+    "forgotLink": "¿Olvidaste tu contraseña?",
+    "forgotTitle": "Restablecer contraseña",
+    "forgotSubtitle": "Ingresa tu correo y te enviaremos un enlace para crear una contraseña nueva.",
+    "forgotSubmit": "Enviar enlace",
+    "forgotSent": "Si este correo tiene una cuenta activa, recibirás un enlace en unos minutos. Vence en 30 minutos. Revisa también el spam.",
+    "backToLogin": "Volver al inicio de sesión",
+    "emailNotConfigured": "El restablecimiento de contraseña por correo aún no está configurado. Pide al dueño de la cuenta que te envíe un enlace nuevo desde Usuarios.",
+    "resetTitle": "Crear contraseña nueva",
+    "newPassword": "Contraseña nueva",
+    "confirmPassword": "Confirma la contraseña nueva",
+    "resetSubmit": "Guardar contraseña nueva",
+    "resetInvalid": "Este enlace no es válido, venció o ya se usó. Solicita uno nuevo.",
+    "passwordMismatch": "Las contraseñas no coinciden.",
+    "resetDone": "Contraseña actualizada. Inicia sesión con tu contraseña nueva."
   },
   "enums": {
     "role": {
@@ -400,7 +417,8 @@
     "statusUpdated": "Estado actualizado",
     "statusHint": "Entregada reconoce el ingreso y confirma los registros proyectados; Pagada registra la fecha de pago; Cancelada los anula.",
     "entries": "Registros financieros de esta carga",
-    "notEditable": "Esta carga ya salió (en tránsito o posterior) y no se puede reorganizar; cambia su estado en su lugar."
+    "notEditable": "Esta carga ya salió (en tránsito o posterior) y no se puede reorganizar; cambia su estado en su lugar.",
+    "notDeletable": "Esta carga ya tiene factura, liquidación o movimientos realizados y no se puede eliminar. Cancélala en lugar de eliminarla."
   },
   "filters": {
     "period": "Período",
@@ -1158,7 +1176,8 @@
       "reason": "Motivo: {reason}",
       "receiptAutoApproved": "Recibo aprobado automáticamente ✓",
       "odometerReminderTitle": "Ingresa el odómetro",
-      "odometerReminderBody": "Más de 7 días sin lectura — así se mantienen el cambio de aceite y el mantenimiento al día. Toca para ingresarlo."
+      "odometerReminderBody": "Más de 7 días sin lectura — así se mantienen el cambio de aceite y el mantenimiento al día. Toca para ingresarlo.",
+      "receiptsSent": "{count} recibos encontrados en la foto — cada uno se envió a la oficina por separado"
     },
     "dvir": {
       "sentWithDefects": "Inspección enviada — la oficina recibió una alerta de mantenimiento.",
@@ -1388,7 +1407,8 @@
         "CASH": "(efectivo)",
         "FLEET": "(tarjeta de flota)",
         "OTHER": "(otro)"
-      }
+      },
+      "photoPart": "Esta foto tiene {total} recibos — este es el n.º {n} ({amount}). Verifica que estás validando el correcto."
     },
     "odometerField": "Odómetro",
     "odometerRead": "Leído del recibo",
@@ -1683,5 +1703,46 @@
     "showPod": "El broker puede descargar el POD firmado",
     "showPodHint": "Se muestra en el enlace después de la entrega.",
     "preview": "Abrir la vista del broker"
+  },
+  "email": {
+    "resetSubject": "Restablece tu contraseña",
+    "resetTitle": "Restablecer contraseña",
+    "resetBody": "Hola {name}, recibimos una solicitud para restablecer tu contraseña. Haz clic abajo para crear una nueva.",
+    "resetButton": "Crear contraseña nueva",
+    "resetFooter": "El enlace vence en 30 minutos y funciona una sola vez. Si no fuiste tú, ignora este correo — tu contraseña sigue igual.",
+    "inviteSubject": "Te invitaron a {company}",
+    "inviteTitle": "Bienvenido a {company}",
+    "inviteBody": "Hola {name}, recibiste acceso al sistema financiero de la flota de {company}. Haz clic abajo para crear tu contraseña.",
+    "inviteButton": "Crear mi contraseña",
+    "inviteFooter": "El enlace vence en {hours} horas y funciona una sola vez."
+  },
+  "users": {
+    "title": "Usuarios",
+    "subtitle": "Quién accede a la oficina. Los usuarios nuevos crean su propia contraseña con un enlace seguro.",
+    "inviteTitle": "Invitar usuario",
+    "inviteHint": "La persona recibe un enlace para crear su propia contraseña — nadie escribe ni comparte contraseñas.",
+    "name": "Nombre",
+    "email": "Correo",
+    "role": "Rol",
+    "language": "Idioma",
+    "invite": "Invitar",
+    "rolesHint": "Dueño: todo, incluidos usuarios · Administrador: finanzas, flota y configuración · Despacho: cargas y flota, sin finanzas · Solo lectura: ve, no modifica.",
+    "emailOff": "El envío de correos no está configurado (RESEND_API_KEY / RESEND_FROM). Los enlaces de invitación y de contraseña aparecerán aquí para que los envíes por WhatsApp o SMS.",
+    "emailSent": "Correo enviado con el enlace para crear la contraseña.",
+    "linkTitle": "Envía este enlace al usuario",
+    "linkHint": "Funciona una sola vez y vence en 48 horas. Envíalo en privado (WhatsApp, SMS).",
+    "copy": "Copiar",
+    "copied": "Enlace copiado",
+    "listTitle": "Usuarios de la oficina",
+    "lastLogin": "Último acceso",
+    "never": "Nunca",
+    "active": "Activo",
+    "you": "tú",
+    "sendReset": "Enviar enlace de contraseña",
+    "resendInvite": "Reenviar invitación",
+    "updated": "Usuario actualizado",
+    "emailInUse": "Este correo ya está en uso.",
+    "notSelf": "No puedes cambiar tu propio rol ni desactivarte.",
+    "lastOwner": "La empresa necesita al menos un dueño activo."
   }
 }

@@ -25,8 +25,17 @@ const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 if (!connectionString) throw new Error("Defina DATABASE_URL (ou DIRECT_URL) no .env antes de rodar o seed.");
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
+// Trava de segurança: o seed APAGA a empresa do OWNER_EMAIL e recria dados de demonstração.
+// Só roda com SEED_ALLOW_WIPE=yes (nunca por acidente contra o banco de produção) e exige uma
+// senha própria (sem senha padrão conhecida no repositório).
+if (process.env.SEED_ALLOW_WIPE !== "yes") {
+  throw new Error("Seed bloqueado: ele apaga e recria a empresa de demonstração. Rode só num banco de teste com SEED_ALLOW_WIPE=yes.");
+}
+if (!process.env.SEED_ADMIN_PASSWORD || process.env.SEED_ADMIN_PASSWORD.length < 12) {
+  throw new Error("Defina SEED_ADMIN_PASSWORD (12+ caracteres) para o usuário de demonstração.");
+}
 const OWNER_EMAIL = (process.env.SEED_ADMIN_EMAIL ?? "owner@fleetprofit.us").toLowerCase();
-const PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "FleetProfit2026!";
+const PASSWORD = process.env.SEED_ADMIN_PASSWORD;
 const DISPATCH_EMAIL = "dispatch@fleetprofit.us";
 
 // ─── Utilidades determinísticas ─────────────────────────────────

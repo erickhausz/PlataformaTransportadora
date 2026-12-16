@@ -3,7 +3,6 @@ import { getTranslations } from "next-intl/server";
 import { LogOut, Truck } from "lucide-react";
 import { requireDriver } from "@/server/driver/session";
 import { getDriverContext } from "@/server/driver/queries";
-import { driverLogout } from "@/server/actions/driver";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { LocaleToggle } from "@/components/layout/locale-toggle";
 import { Button } from "@/components/ui/button";
@@ -32,7 +31,7 @@ export default async function DriverAppLayout({ children }: { children: React.Re
           </p>
         </div>
         <LocaleToggle />
-        <form action={driverLogout}>
+        <form action="/api/driver/logout" method="post">
           <Button type="submit" variant="ghost" size="icon" aria-label={t("logout")}>
             <LogOut />
           </Button>

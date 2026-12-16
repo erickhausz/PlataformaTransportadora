@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { num } from "@/lib/format";
 import { assertPermission } from "@/lib/session";
+import { can } from "@/lib/permissions";
 import { computeViability, estimateDays, estimateDaysFromHours, truckFixedMonthly, type ViabilityResult } from "@/lib/calc/route-viability";
 import { getCompanyParams } from "@/server/queries/analyzer";
 import { runAction, type ActionResult } from "@/server/action-utils";
@@ -90,14 +91,15 @@ type ParsedRoute = z.output<typeof routeInputSchema>;
  * trocar caminhão/motorista na programação.
  */
 async function buildRouteData(companyId: string, d: ParsedRoute) {
-  const [truck, trailer, driver, company, customer] = await Promise.all([
+  const [truck, trailer, driver, company, customer, lane] = await Promise.all([
     db.truck.findFirst({ where: { id: d.truckId, companyId } }),
     d.trailerId ? db.trailer.findFirst({ where: { id: d.trailerId, companyId } }) : null,
     d.driverId ? db.driver.findFirst({ where: { id: d.driverId, companyId } }) : null,
     getCompanyParams(companyId),
     d.customerId ? db.customer.findFirst({ where: { id: d.customerId, companyId }, select: { id: true, name: true } }) : null,
+    d.laneTemplateId ? db.laneTemplate.findFirst({ where: { id: d.laneTemplateId, companyId }, select: { id: true } }) : null,
   ]);
-  if (!truck || (d.trailerId && !trailer) || (d.driverId && !driver) || (d.customerId && !customer)) return null;
+  if (!truck || (d.trailerId && !trailer) || (d.driverId && !driver) || (d.customerId && !customer) || (d.laneTemplateId && !lane)) return null;
 
   const truckParams = {
     mpg: num(truck.mpg),
@@ -255,6 +257,12 @@ export async function updateRouteStatus(id: string, status: RouteStatus): Promis
   return runAction(async () => {
     const user = await assertPermission("routes:write");
     if (!(ROUTE_STATUSES as readonly string[]).includes(status)) return { ok: false, error: "validation.invalid" };
+    const current = await db.route.findFirst({ where: { id, companyId: user.companyId }, select: { status: true, settlementId: true, invoice: { select: { id: true } } } });
+    if (!current) return { ok: false, error: "validation.invalid" };
+    // Faturar/receber e mexer em carga já faturada, paga ou acertada é decisão financeira:
+    // o despacho (routes:write sem finance:write) não pode
+    const financial = status === "INVOICED" || status === "PAID" || current.status === "INVOICED" || current.status === "PAID" || !!current.settlementId || !!current.invoice;
+    if (financial && !can(user.role, "finance:write")) return { ok: false, error: "common.forbidden" };
 
     const res = await applyRouteStatus(user.companyId, id, status, user.id);
     if (!res.ok) return res;
@@ -269,8 +277,11 @@ export async function updateRouteStatus(id: string, status: RouteStatus): Promis
 export async function deleteRoute(id: string): Promise<ActionResult> {
   return runAction(async () => {
     const user = await assertPermission("routes:write");
-    const route = await db.route.findFirst({ where: { id, companyId: user.companyId } });
+    const route = await db.route.findFirst({ where: { id, companyId: user.companyId }, include: { invoice: { select: { id: true } } } });
     if (!route) return { ok: false, error: "validation.invalid" };
+    // Carga faturada, acertada ou com lançamento já realizado não some: o histórico financeiro depende dela
+    const realized = await db.transaction.count({ where: { routeId: id, OR: [{ status: "CONFIRMED" }, { paidAt: { not: null } }] } });
+    if (route.invoice || route.settlementId || realized) return { ok: false, error: "routes.notDeletable" };
     await db.$transaction([
       db.transaction.deleteMany({ where: { routeId: id, status: { in: ["PROJECTED", "VOID"] } } }),
       db.route.delete({ where: { id } }),
@@ -347,7 +358,7 @@ export async function generateWeek(weekStart: string): Promise<ActionResult<{ cr
       const day = new Date(start.getTime() + i * 86_400_000);
       const date = iso(day);
       for (const lane of lanes.filter((l) => l.weekdays.includes(day.getUTCDay()))) {
-        const exists = await db.route.count({ where: { laneTemplateId: lane.id, pickupDate: new Date(`${date}T12:00:00.000Z`) } });
+        const exists = await db.route.count({ where: { companyId: user.companyId, laneTemplateId: lane.id, pickupDate: new Date(`${date}T12:00:00.000Z`) } });
         if (exists) continue;
         const res = await laneToInput(user.companyId, lane.id, date);
         // Rota fixa sem caminhão padrão não pode ser calculada: fica para atribuir manualmente
@@ -461,7 +472,7 @@ export async function planLaneOn(laneId: string, date: string, truckId?: string 
   return runAction(async () => {
     const user = await assertPermission("routes:write");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: "validation.invalid" };
-    const exists = await db.route.findFirst({ where: { laneTemplateId: laneId, pickupDate: new Date(`${date}T12:00:00.000Z`) }, select: { id: true } });
+    const exists = await db.route.findFirst({ where: { companyId: user.companyId, laneTemplateId: laneId, pickupDate: new Date(`${date}T12:00:00.000Z`) }, select: { id: true } });
     if (exists) return { ok: false, error: "planner.alreadyPlanned" };
     const res = await laneToInput(user.companyId, laneId, date, { truckId });
     if (!res) return { ok: false, error: "validation.invalid" };

@@ -7,16 +7,16 @@ import { EiaError, syncDieselFromEia } from "@/server/eia-diesel";
 
 /**
  * Sincroniza o preço semanal do diesel com a EIA e devolve o último preço por região.
- * GET usa o cache (até 6 h sem consultar a EIA); POST, ou GET com ?force=1, força a consulta.
+ * GET usa o cache (até 6 h sem consultar a EIA); POST força a consulta (escreve preços: exige quem altera cargas).
  */
 async function handle(request: NextRequest, force: boolean) {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const user = await db.user.findUnique({ where: { id: session.user.id }, select: { companyId: true, role: true } });
-  if (!user || !can(user.role, "routes:read")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const user = await db.user.findUnique({ where: { id: session.user.id }, select: { companyId: true, role: true, active: true } });
+  if (!user || !user.active || !can(user.role, force ? "routes:write" : "routes:read")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
   try {
-    const result = await syncDieselFromEia(user.companyId, { force: force || request.nextUrl.searchParams.get("force") === "1" });
+    const result = await syncDieselFromEia(user.companyId, { force });
     if (result.synced) {
       revalidatePath("/analyzer");
       revalidatePath("/settings");

@@ -67,7 +67,8 @@ export async function runAction<T>(fn: () => Promise<ActionResult<T>>): Promise<
     if (e instanceof ForbiddenError) return { ok: false, error: "common.forbidden" };
     // redirect()/notFound() do Next lançam erros especiais que precisam propagar
     if (e && typeof e === "object" && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_")) throw e;
-    console.error(e);
+    // Só mensagem e código: erro do Prisma pode trazer valores da consulta (dados financeiros/PII)
+    console.error("[action]", (e as { code?: string })?.code ?? "", (e as Error)?.message ?? e);
     return { ok: false, error: "common.error" };
   }
 }

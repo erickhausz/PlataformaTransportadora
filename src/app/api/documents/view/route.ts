@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { apiUser } from "@/server/api-auth";
+import { can } from "@/lib/permissions";
 import { signedDocumentUrl, signedReceiptUrl } from "@/server/receipts/storage";
 
 /**
@@ -27,6 +28,8 @@ export async function GET(request: NextRequest) {
     const path = d?.photoPaths[Number(sp.get("i") ?? 0)];
     if (path) file = { path, mime: "image/jpeg", name: "dvir.jpg", bucket: "documents" };
   } else if (type === "expense") {
+    // Recibo é dado financeiro: o despacho (sem finance:read) não abre
+    if (!can(user.role, "finance:read")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
     const d = await db.driverExpense.findFirst({ where: { id, companyId } });
     if (d) file = { path: d.receiptPath, mime: d.receiptMime, name: d.receiptName, bucket: "receipts" };
   }
@@ -34,7 +37,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const download = sp.get("download") === "1" ? file.name : undefined;
-    const url = file.bucket === "documents" ? await signedDocumentUrl(file.path, 3600, download) : await signedReceiptUrl(file.path, { download });
+    const url = file.bucket === "documents" ? await signedDocumentUrl(file.path, 600, download) : await signedReceiptUrl(file.path, { download });
     return NextResponse.json({ url, mime: file.mime, name: file.name });
   } catch (e) {
     console.error("[documents/view]", (e as Error).message);

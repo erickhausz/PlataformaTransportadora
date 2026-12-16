@@ -175,7 +175,9 @@ export async function submitInspection(input: z.input<typeof dvirSchema>): Promi
     if (DVIR_ITEMS.some((k) => !d.items[k])) return { ok: false, error: "driverApp.dvir.incomplete" };
     const hasDefects = DVIR_ITEMS.some((k) => d.items[k] === "DEFECT");
     if (hasDefects && (!d.notes || d.photoPaths.length === 0)) return { ok: false, error: "driverApp.dvir.defectNeedsProof" };
-    if (d.photoPaths.some((p) => !p.startsWith(`${driver.companyId}/dvir/`))) return { ok: false, error: "validation.invalid" };
+    // Só arquivos que o próprio upload gerou: pasta da empresa + UUID (sem "..", sem outra pasta)
+    const dvirPath = new RegExp(`^${driver.companyId}/dvir/[0-9a-f-]{36}\\.(jpg|jpeg|png|webp|heic|heif)$`);
+    if (d.photoPaths.some((p) => !dvirPath.test(p))) return { ok: false, error: "validation.invalid" };
 
     const ctx = await getDriverContext(driver);
     if (!ctx.truck) return { ok: false, error: "driverApp.noTruck" };

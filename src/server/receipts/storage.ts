@@ -11,7 +11,8 @@ export const RECEIPTS_BUCKET = "receipts";
 /** Documentos operacionais: BOL/POD das cargas, fotos do DVIR e porta-luvas digital dos veículos */
 export const DOCUMENTS_BUCKET = "documents";
 export const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
-export const SIGNED_URL_SECONDS = 60 * 60;
+// Link assinado só para ver/baixar na hora: 10 min (quem tiver o link acessa enquanto vale)
+export const SIGNED_URL_SECONDS = 10 * 60;
 
 const EXT_BY_MIME: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -129,7 +130,11 @@ export async function signedReceiptUrl(path: string, { download, seconds = SIGNE
   return data.signedUrl;
 }
 
+/** Apaga o comprovante só se nenhum outro lançamento ou gasto do motorista ainda aponta para ele. */
 export async function deleteReceipt(path: string) {
+  const { db } = await import("@/lib/db");
+  const [tx, exp] = await Promise.all([db.transaction.count({ where: { receiptPath: path } }), db.driverExpense.count({ where: { receiptPath: path } })]);
+  if (tx + exp > 0) return;
   await storage().storage.from(RECEIPTS_BUCKET).remove([path]);
 }
 

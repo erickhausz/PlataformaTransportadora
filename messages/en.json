@@ -58,7 +58,8 @@
     "settlements": "Driver settlements",
     "operations": "Operations",
     "fleetAndSetup": "Fleet & setup",
-    "dispatch": "Dispatch board"
+    "dispatch": "Dispatch board",
+    "users": "Users"
   },
   "header": {
     "theme": "Theme",
@@ -89,7 +90,23 @@
     "noAccount": "New carrier?",
     "signupDisabled": "Sign-up is disabled. Ask your administrator for access.",
     "emailTaken": "This email is already registered.",
-    "passwordHint": "At least 8 characters."
+    "passwordHint": "At least 12 characters — a short phrase is easier to remember.",
+    "locked": "Too many attempts. For security, wait 15 minutes and try again — or reset your password.",
+    "signupFailed": "We couldn't create the account with this data. If you already have access, sign in or reset your password.",
+    "forgotLink": "Forgot password?",
+    "forgotTitle": "Reset your password",
+    "forgotSubtitle": "Enter your email and we'll send a link to create a new password.",
+    "forgotSubmit": "Send reset link",
+    "forgotSent": "If this email has an active account, you'll receive a link in a few minutes. It expires in 30 minutes. Check spam too.",
+    "backToLogin": "Back to sign in",
+    "emailNotConfigured": "Password reset by email isn't configured yet. Ask the account owner to send you a new link from Users.",
+    "resetTitle": "Create a new password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "resetSubmit": "Save new password",
+    "resetInvalid": "This link is invalid, expired or was already used. Request a new one.",
+    "passwordMismatch": "The passwords don't match.",
+    "resetDone": "Password updated. Sign in with your new password."
   },
   "enums": {
     "role": {
@@ -400,7 +417,8 @@
     "statusUpdated": "Status updated",
     "statusHint": "Delivered recognizes the revenue and confirms the projected entries; Paid records the payment date; Cancelled voids them.",
     "entries": "Finance entries for this load",
-    "notEditable": "This load has already left (in transit or later) and can't be rearranged; change its status instead."
+    "notEditable": "This load has already left (in transit or later) and can't be rearranged; change its status instead.",
+    "notDeletable": "This load already has an invoice, a settlement or realized entries and can't be deleted. Cancel it instead."
   },
   "filters": {
     "period": "Period",
@@ -1158,7 +1176,8 @@
       "reason": "Reason: {reason}",
       "receiptAutoApproved": "Receipt approved automatically ✓",
       "odometerReminderTitle": "Send the odometer reading",
-      "odometerReminderBody": "No reading in over 7 days — it keeps oil changes and maintenance on schedule. Tap to enter it."
+      "odometerReminderBody": "No reading in over 7 days — it keeps oil changes and maintenance on schedule. Tap to enter it.",
+      "receiptsSent": "{count} receipts found in the photo — each one went to the office separately"
     },
     "dvir": {
       "sentWithDefects": "Inspection sent — the office got a maintenance alert.",
@@ -1388,7 +1407,8 @@
         "CASH": "(cash)",
         "FLEET": "(fleet card)",
         "OTHER": "(other)"
-      }
+      },
+      "photoPart": "This photo has {total} receipts — this is #{n} ({amount}). Check you're validating the right one."
     },
     "odometerField": "Odometer",
     "odometerRead": "Read from the receipt",
@@ -1683,5 +1703,46 @@
     "showPod": "Broker can download the signed POD",
     "showPodHint": "Shown on the link after delivery.",
     "preview": "Open the broker's view"
+  },
+  "email": {
+    "resetSubject": "Reset your password",
+    "resetTitle": "Reset your password",
+    "resetBody": "Hi {name}, we received a request to reset your password. Click below to create a new one.",
+    "resetButton": "Create new password",
+    "resetFooter": "The link expires in 30 minutes and works only once. If you didn't request this, ignore this email — your password stays the same.",
+    "inviteSubject": "You've been invited to {company}",
+    "inviteTitle": "Welcome to {company}",
+    "inviteBody": "Hi {name}, you were given access to {company}'s fleet finance system. Click below to create your password.",
+    "inviteButton": "Create my password",
+    "inviteFooter": "The link expires in {hours} hours and works only once."
+  },
+  "users": {
+    "title": "Users",
+    "subtitle": "Who can access the office. New users create their own password through a secure link.",
+    "inviteTitle": "Invite a user",
+    "inviteHint": "The person receives a link to create their own password — nobody types or shares passwords.",
+    "name": "Name",
+    "email": "Email",
+    "role": "Role",
+    "language": "Language",
+    "invite": "Invite",
+    "rolesHint": "Owner: everything, including users · Administrator: finance, fleet and settings · Dispatch: loads and fleet, no finance · Read-only: sees, doesn't change.",
+    "emailOff": "Email sending isn't configured (RESEND_API_KEY / RESEND_FROM). Invite and reset links will be shown here for you to send by WhatsApp or text.",
+    "emailSent": "Email sent with the link to create the password.",
+    "linkTitle": "Send this link to the user",
+    "linkHint": "It works only once and expires in 48 hours. Send it privately (WhatsApp, text).",
+    "copy": "Copy",
+    "copied": "Link copied",
+    "listTitle": "Office users",
+    "lastLogin": "Last sign-in",
+    "never": "Never",
+    "active": "Active",
+    "you": "you",
+    "sendReset": "Send reset link",
+    "resendInvite": "Resend invite",
+    "updated": "User updated",
+    "emailInUse": "This email is already in use.",
+    "notSelf": "You can't change your own role or deactivate yourself.",
+    "lastOwner": "The company needs at least one active owner."
   }
 }

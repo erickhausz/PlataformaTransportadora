@@ -12,6 +12,8 @@ const MATRIX = {
   "routes:read": ["OWNER", "ADMIN", "DISPATCHER", "VIEWER"],
   "routes:write": ["OWNER", "ADMIN", "DISPATCHER"],
   "settings:write": ["OWNER", "ADMIN"],
+  // Usuários do escritório (convidar administradores, papéis, desativar): só o dono
+  "users:manage": ["OWNER"],
 } as const satisfies Record<string, readonly UserRole[]>;
 
 export type Permission = keyof typeof MATRIX;

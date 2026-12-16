@@ -222,20 +222,24 @@ model Company {
 }
 
 model User {
-  id           String    @id @default(cuid())
-  companyId    String
-  email        String    @unique
-  name         String
-  passwordHash String
-  role         UserRole  @default(ADMIN)
-  locale       Locale    @default(EN_US)
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  companyId      String
+  email          String    @unique
+  name           String
+  passwordHash   String
+  role           UserRole  @default(ADMIN)
+  locale         Locale    @default(EN_US)
+  lastLoginAt    DateTime?
+  // Incrementado ao trocar/redefinir senha ou desativar: derruba sessões já abertas
+  sessionVersion Int       @default(0)
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  routes       Route[]       @relation("RouteCreatedBy")
-  transactions Transaction[] @relation("TransactionCreatedBy")
+  company      Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  resetTokens  PasswordResetToken[]
+  routes       Route[]              @relation("RouteCreatedBy")
+  transactions Transaction[]        @relation("TransactionCreatedBy")
 
   @@index([companyId])
 }
@@ -372,6 +376,8 @@ model Driver {
   accessToken    String?   @unique
   failedPinCount Int       @default(0)
   pinLockedUntil DateTime?
+  // Incrementado ao revogar acesso ou trocar o PIN: o celular já logado sai na hora
+  sessionVersion Int       @default(0)
   lastLoginAt    DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -1031,7 +1037,8 @@ model Invoice {
   updatedAt   DateTime      @updatedAt
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  route   Route   @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  // Fatura emitida não some junto com a carga (apagar carga faturada é bloqueado)
+  route   Route   @relation(fields: [routeId], references: [id], onDelete: Restrict)
 
   @@unique([companyId, number])
   @@index([companyId, issuedAt])
@@ -1063,4 +1070,31 @@ model DriverSettlement {
 
   @@unique([companyId, number])
   @@index([companyId, driverId, periodStart])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Segurança de acesso
+// ─────────────────────────────────────────────────────────────
+
+/// Redefinição de senha por e-mail: guarda só o hash do token; vale 30 min e uma vez
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Limite de tentativas (login do escritório, PIN do motorista, recuperação de senha).
+/// key ex.: "login:email@x.com", "login-ip:1.2.3.4", "pin:<driverId>", "reset:email"
+model AuthThrottle {
+  key         String    @id
+  attempts    Int       @default(0)
+  windowStart DateTime  @default(now())
+  lockedUntil DateTime?
 }

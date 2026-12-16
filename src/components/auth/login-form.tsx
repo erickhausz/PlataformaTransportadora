@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function LoginForm({ callbackUrl, allowSignup }: { callbackUrl: string; allowSignup: boolean }) {
+export function LoginForm({ callbackUrl, allowSignup, passwordReset = false }: { callbackUrl: string; allowSignup: boolean; passwordReset?: boolean }) {
   const t = useTranslations("auth");
   const tAll = useTranslations();
   const [state, action, pending] = useActionState(loginAction, null);
@@ -23,13 +23,19 @@ export function LoginForm({ callbackUrl, allowSignup }: { callbackUrl: string; a
       </CardHeader>
       <CardContent>
         <form action={action} className="grid gap-4">
+          {passwordReset && <p className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">{t("resetDone")}</p>}
           <input type="hidden" name="callbackUrl" value={callbackUrl} />
           <div className="grid gap-2">
             <Label htmlFor="email">{t("email")}</Label>
             <Input id="email" name="email" type="email" autoComplete="email" required autoFocus />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="password">{t("password")}</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">{t("password")}</Label>
+              <Link href="/forgot-password" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                {t("forgotLink")}
+              </Link>
+            </div>
             <Input id="password" name="password" type="password" autoComplete="current-password" required />
           </div>
           {state && !state.ok && (

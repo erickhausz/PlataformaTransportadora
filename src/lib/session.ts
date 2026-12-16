@@ -16,9 +16,10 @@ export const getCurrentUser = cache(async () => {
 
   const user = await db.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, name: true, email: true, role: true, locale: true, companyId: true, company: { select: { name: true } } },
+    select: { id: true, name: true, email: true, role: true, locale: true, companyId: true, active: true, sessionVersion: true, company: { select: { name: true } } },
   });
-  if (!user) redirect("/login");
+  // Senha trocada/redefinida ou usuário desativado: a versão da sessão muda e o cookie antigo deixa de valer
+  if (!user || !user.active || user.sessionVersion !== (session.sessionVersion ?? 0)) redirect("/login");
   return user;
 });
 

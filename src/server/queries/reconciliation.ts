@@ -30,6 +30,9 @@ export async function listExpensesForReview(companyId: string) {
     db.paymentCard.findMany({ where: { companyId, last4: { not: null } }, select: { name: true, last4: true } }),
   ]);
   const cardByLast4 = new Map(cards.map((c) => [c.last4!.trim(), c.name]));
+  // Notas que vieram na mesma foto (uma linha por nota): "nota 1 de 2"
+  const samePhoto = new Map<string, string[]>();
+  for (const e of pending) samePhoto.set(e.receiptPath, [...(samePhoto.get(e.receiptPath) ?? []), e.id]);
 
   // Possível duplicidade: mesmo valor no mesmo dia (±1) já lançado ou enviado de novo pelo motorista
   const dupes = new Map<string, string>();
@@ -66,6 +69,7 @@ export async function listExpensesForReview(companyId: string) {
     ...cardHints(e.scan as ScanHints | null, cardByLast4),
     duplicateOf: dupes.get(e.id) ?? null,
     scannedOdometer: (e.scan as { odometer?: number | null } | null)?.odometer ?? null,
+    photoPart: (samePhoto.get(e.receiptPath)?.length ?? 1) > 1 ? { n: samePhoto.get(e.receiptPath)!.indexOf(e.id) + 1, total: samePhoto.get(e.receiptPath)!.length } : null,
     createdAt: e.createdAt.toISOString(),
   });
   return {

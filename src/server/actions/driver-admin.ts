@@ -18,7 +18,8 @@ export async function setDriverPin(driverId: string, pin: string): Promise<Actio
     if (!/^\d{4}$/.test(pin)) return { ok: false, error: "driverAccess.pinInvalid" };
     const res = await db.driver.updateMany({
       where: { id: driverId, companyId: user.companyId },
-      data: { pinHash: await hashPin(pin), failedPinCount: 0, pinLockedUntil: null },
+      // PIN novo derruba sessões abertas (ex.: celular perdido)
+      data: { pinHash: await hashPin(pin), failedPinCount: 0, pinLockedUntil: null, sessionVersion: { increment: 1 } },
     });
     if (!res.count) return { ok: false, error: "validation.invalid" };
     revalidatePath(`/fleet/drivers/${driverId}`);
@@ -41,7 +42,8 @@ export async function regenerateDriverLink(driverId: string): Promise<ActionResu
 export async function revokeDriverAccess(driverId: string): Promise<ActionResult> {
   return runAction(async () => {
     const user = await assertPermission("fleet:write");
-    await db.driver.updateMany({ where: { id: driverId, companyId: user.companyId }, data: { accessToken: null, pinHash: null } });
+    // Revogar também desconecta o celular já logado (versão da sessão muda)
+    await db.driver.updateMany({ where: { id: driverId, companyId: user.companyId }, data: { accessToken: null, pinHash: null, sessionVersion: { increment: 1 } } });
     revalidatePath(`/fleet/drivers/${driverId}`);
     return { ok: true };
   });
@@ -111,6 +113,8 @@ function revalidateMaintenance() {
 
 // ─── Conciliação dos gastos do motorista ────────────────────────
 
+class AlreadyReviewedError extends Error {}
+
 const approveSchema = z.object({
   amount: z.number().positive(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -154,7 +158,11 @@ export async function approveExpense(id: string, input: z.input<typeof approveSc
       : null;
     if (d.inspectionId && !inspection) return { ok: false, error: "validation.invalid" };
     const truck = d.truckId ? await db.truck.findFirst({ where: { id: d.truckId }, select: { odometer: true } }) : null;
+    try {
     await db.$transaction(async (tx) => {
+      // Clique duplo / dois revisores: só um consegue tirar o gasto da fila
+      const claimed = await tx.driverExpense.updateMany({ where: { id, companyId: user.companyId, status: "PENDING_REVIEW" }, data: { status: "APPROVED" } });
+      if (!claimed.count) throw new AlreadyReviewedError();
       const t = await tx.transaction.create({
         data: {
           companyId: user.companyId,
@@ -235,6 +243,10 @@ export async function approveExpense(id: string, input: z.input<typeof approveSc
         await tx.truck.update({ where: { id: d.truckId }, data: { odometer: d.odometer, odometerUpdatedAt: date } });
       }
     });
+    } catch (e) {
+      if (e instanceof AlreadyReviewedError) return { ok: false, error: "reconciliation.alreadyReviewed" };
+      throw e;
+    }
     if (isMaintenance || d.odometer != null) revalidateMaintenance();
     revalidatePath("/reconciliation");
     revalidatePath("/finance", "layout");

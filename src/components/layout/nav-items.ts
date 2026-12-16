@@ -14,6 +14,7 @@ import {
   Settings,
   Truck,
   Users,
+  UserCog,
   Wallet,
   Wrench,
   type LucideIcon,
@@ -37,7 +38,8 @@ export type NavKey =
   | "settlements"
   | "incomeStatement"
   | "reports"
-  | "settings";
+  | "settings"
+  | "users";
 
 export interface NavItem {
   key: NavKey;
@@ -89,6 +91,8 @@ export const NAV: NavGroup[] = [
       { key: "trailers", href: "/fleet/trailers", icon: Container, permission: "fleet:read" },
       { key: "drivers", href: "/fleet/drivers", icon: Users, permission: "fleet:read" },
       { key: "maintenance", href: "/maintenance", icon: Wrench, permission: "fleet:read" },
+      // /settings/users antes de /settings: o breadcrumb casa pelo prefixo mais específico
+      { key: "users", href: "/settings/users", icon: UserCog, permission: "users:manage" },
       { key: "settings", href: "/settings", icon: Settings, permission: "settings:write" },
     ],
   },

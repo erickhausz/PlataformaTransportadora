@@ -78,7 +78,8 @@ export function ExpensesTab({ truck, expenses, logs, odometerStale = false }: { 
     if (cameraRef.current) cameraRef.current.value = "";
     if (fileRef.current) fileRef.current.value = "";
     if (res.ok) {
-      toast.success("autoApproved" in res && res.autoApproved ? t("receiptAutoApproved") : t("receiptSent"));
+      const count = "count" in res ? (res.count ?? 1) : 1;
+      toast.success("autoApproved" in res && res.autoApproved ? t("receiptAutoApproved") : count > 1 ? t("receiptsSent", { count }) : t("receiptSent"));
       router.refresh();
     } else toast.error(tu(res.error));
   };

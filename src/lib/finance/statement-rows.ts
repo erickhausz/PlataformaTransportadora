@@ -92,7 +92,8 @@ export function buildStatementRows(s: StatementInput, l: Labels, prev?: Statemen
 export function toCsv(rows: (string | number | null)[][]): string {
   const cell = (v: string | number | null) => {
     if (v === null) return "";
-    const s = typeof v === "number" ? v.toFixed(2) : v;
+    // Texto que começa com = + - @ vira fórmula no Excel (ex.: fornecedor digitado pelo motorista): neutraliza com '
+    const s = typeof v === "number" ? v.toFixed(2) : /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   // BOM para o Excel reconhecer UTF-8 (acentos do PT-BR)

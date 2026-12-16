@@ -73,8 +73,10 @@ Extract the fields of the JSON schema. Rules:
 - Prepaid pump receipts often show only "Fuel Sale $100.00" with no gallons: then gallons and pricePerGallon must be null and fuelType UNKNOWN.
 - Windshield washer fluid, wipers, oil, straps, cleaning supplies → PARTS_SUPPLIES (not FUEL).
 - odometer: only if the receipt prints the truck mileage (ODOMETER, ODOM, MILEAGE, HUB MILES); never use unit or pump numbers.
-- cardLast4: the last 4 digits of the masked card number. paymentType: DEBIT/CREDIT as printed; FLEET for Comdata, EFS, WEX, TCH, Fleet One.
-- Dates as YYYY-MM-DD. Unknown values must be null. Never invent numbers.`;
+- cardLast4: the last 4 digits of the PAYMENT card (Visa/Mastercard/Amex/Discover/debit/fleet), e.g. "VISA CREDIT #0048" → 0048.
+  NEVER use loyalty/rewards card numbers (e.g. "CARD #: **322071 ADVENTURE CLUB", Pilot/Love's rewards), MID, terminal, invoice or auth numbers. paymentType: DEBIT/CREDIT as printed; FLEET for Comdata, EFS, WEX, TCH, Fleet One.
+- Dates as YYYY-MM-DD. Unknown values must be null. Never invent numbers.
+- The photo may contain SEVERAL separate receipts side by side (e.g. two fuel fills). Return one entry per receipt in "receipts", in order from left to right / top to bottom. Never merge or sum different receipts.`;
 
 const US_STATES = new Set(
   "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" "),
@@ -121,7 +123,20 @@ function clean(raw: Record<string, unknown>): ReceiptScan {
 const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 const isTransient = (e: unknown) => /\b(429|500|503)\b|overloaded|high demand|unavailable/i.test((e as Error)?.message ?? "");
 
+// Uma foto pode ter várias notas lado a lado (ex.: dois abastecimentos): uma entrada por nota
+const multiSchema: ResponseSchema = {
+  type: SchemaType.OBJECT,
+  properties: { receipts: { type: SchemaType.ARRAY, items: schema } },
+  required: ["receipts"],
+};
+
+/** Primeira nota da imagem (upload do escritório, que é uma nota por arquivo). */
 export async function scanReceipt(file: { bytes: Buffer; mime: string }): Promise<ReceiptScan | null> {
+  return (await scanReceipts(file))?.[0] ?? null;
+}
+
+/** Todas as notas da imagem (no máximo 6), cada uma limpa e validada. */
+export async function scanReceipts(file: { bytes: Buffer; mime: string }): Promise<ReceiptScan[] | null> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return null;
   const ai = new GoogleGenerativeAI(key);
@@ -132,10 +147,11 @@ export async function scanReceipt(file: { bytes: Buffer; mime: string }): Promis
     try {
       const model = ai.getGenerativeModel({
         model: attempts[i],
-        generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0 },
+        generationConfig: { responseMimeType: "application/json", responseSchema: multiSchema, temperature: 0 },
       });
       const result = await model.generateContent(content);
-      return clean(JSON.parse(result.response.text()) as Record<string, unknown>);
+      const raw = JSON.parse(result.response.text()) as { receipts?: Record<string, unknown>[] };
+      return (raw.receipts ?? []).slice(0, 6).map(clean);
     } catch (e) {
       lastError = e;
       if (!isTransient(e)) break;

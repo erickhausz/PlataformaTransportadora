@@ -271,8 +271,14 @@ export async function closeSettlement(input: z.input<typeof closeSchema>): Promi
         },
       });
 
+      // Reserva atômica: só marca o que ainda está livre; se outro fechamento pegou antes, desfaz tudo
+      const claimedRoutes = await tx.route.updateMany({ where: { id: { in: preview.loads.map((l) => l.routeId) }, settlementId: null }, data: { settlementId: s.id } });
+      if (claimedRoutes.count !== preview.loads.length) throw new Error("settlement_conflict");
+      if (preview.reimbursements.length) {
+        const claimedExp = await tx.driverExpense.updateMany({ where: { id: { in: preview.reimbursements.map((r) => r.expenseId) }, settlementId: null }, data: { settlementId: s.id } });
+        if (claimedExp.count !== preview.reimbursements.length) throw new Error("settlement_conflict");
+      }
       for (const l of preview.loads) {
-        await tx.route.update({ where: { id: l.routeId }, data: { settlementId: s.id } });
         const data = { amount: l.amount, status: "CONFIRMED" as const, paidAt, reference: number, channel: "ACH" as const, driverId: d.driverId };
         if (l.payrollTxId) await tx.transaction.update({ where: { id: l.payrollTxId }, data });
         else {
@@ -296,7 +302,6 @@ export async function closeSettlement(input: z.input<typeof closeSchema>): Promi
         }
       }
       if (preview.reimbursements.length) {
-        await tx.driverExpense.updateMany({ where: { id: { in: preview.reimbursements.map((r) => r.expenseId) } }, data: { settlementId: s.id } });
         const txIds = preview.reimbursements.map((r) => r.transactionId).filter((x): x is string => !!x);
         await tx.transaction.updateMany({ where: { id: { in: txIds } }, data: { paidAt, channel: "ACH" } });
       }

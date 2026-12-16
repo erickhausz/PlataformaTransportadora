@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { RULES, clearAttempts, consumeAttempt } from "@/server/security/throttle";
 
 /**
  * Sessão do app do motorista (/driver), separada do login do escritório (Auth.js):
@@ -13,8 +14,6 @@ import { db } from "@/lib/db";
  */
 const COOKIE = "driver_session";
 const MAX_AGE = 30 * 24 * 60 * 60;
-const MAX_FAILED_PINS = 5;
-const LOCK_MINUTES = 15;
 
 const scrypt = promisify(scryptCb) as (pwd: string, salt: Buffer, len: number) => Promise<Buffer>;
 
@@ -42,9 +41,11 @@ async function verifyPin(pin: string, stored: string) {
 
 export const newAccessToken = () => randomBytes(24).toString("base64url");
 
-async function setSessionCookie(driverId: string) {
+// O cookie leva a versão da sessão do motorista: revogar acesso ou trocar o PIN incrementa
+// a versão no banco e o celular já logado sai na próxima requisição
+async function setSessionCookie(driverId: string, sessionVersion: number) {
   const exp = Math.floor(Date.now() / 1000) + MAX_AGE;
-  const payload = `${driverId}.${exp}`;
+  const payload = `${driverId}.${sessionVersion}.${exp}`;
   (await cookies()).set(COOKIE, `${payload}.${sign(payload)}`, {
     httpOnly: true,
     sameSite: "lax",
@@ -61,25 +62,22 @@ export async function clearDriverSession() {
 export type PinLoginResult = { ok: true } | { ok: false; error: "invalid" | "locked" | "noPin" };
 
 /**
- * Confere o PIN com bloqueio progressivo: 5 erros seguidos travam o acesso por 15 minutos
- * (PIN de 4 dígitos é fraco contra tentativa e erro sem esse limite).
+ * Confere o PIN com limite de tentativas: 5 por motorista e 40 por empresa a cada 15 min.
+ * A tentativa é consumida de forma atômica ANTES de conferir o PIN, então disparar muitas
+ * requisições em paralelo não dá chutes extras (PIN de 4 dígitos é fraco sem esse limite).
  */
 export async function loginWithPin(driverId: string, pin: string): Promise<PinLoginResult> {
-  const driver = await db.driver.findUnique({ where: { id: driverId }, select: { id: true, active: true, pinHash: true, failedPinCount: true, pinLockedUntil: true } });
+  const driver = await db.driver.findUnique({ where: { id: driverId }, select: { id: true, companyId: true, active: true, pinHash: true, sessionVersion: true } });
   if (!driver || !driver.active) return { ok: false, error: "invalid" };
   if (!driver.pinHash) return { ok: false, error: "noPin" };
-  if (driver.pinLockedUntil && driver.pinLockedUntil > new Date()) return { ok: false, error: "locked" };
 
-  if (!/^\d{4}$/.test(pin) || !(await verifyPin(pin, driver.pinHash))) {
-    const failed = driver.failedPinCount + 1;
-    await db.driver.update({
-      where: { id: driver.id },
-      data: failed >= MAX_FAILED_PINS ? { failedPinCount: 0, pinLockedUntil: new Date(Date.now() + LOCK_MINUTES * 60_000) } : { failedPinCount: failed },
-    });
-    return { ok: false, error: failed >= MAX_FAILED_PINS ? "locked" : "invalid" };
-  }
-  await db.driver.update({ where: { id: driver.id }, data: { failedPinCount: 0, pinLockedUntil: null, lastLoginAt: new Date() } });
-  await setSessionCookie(driver.id);
+  const allowed = (await consumeAttempt(`pin:${driver.id}`, RULES.pinDriver)) && (await consumeAttempt(`pin-co:${driver.companyId}`, RULES.pinCompany));
+  if (!allowed) return { ok: false, error: "locked" };
+  if (!/^\d{4}$/.test(pin) || !(await verifyPin(pin, driver.pinHash))) return { ok: false, error: "invalid" };
+
+  await clearAttempts(`pin:${driver.id}`);
+  await db.driver.update({ where: { id: driver.id }, data: { lastLoginAt: new Date() } });
+  await setSessionCookie(driver.id, driver.sessionVersion);
   return { ok: true };
 }
 
@@ -87,9 +85,9 @@ export async function loginWithPin(driverId: string, pin: string): Promise<PinLo
 export const getDriverSession = cache(async () => {
   const raw = (await cookies()).get(COOKIE)?.value;
   if (!raw) return null;
-  const [driverId, exp, sig] = raw.split(".");
-  if (!driverId || !exp || !sig) return null;
-  const expected = sign(`${driverId}.${exp}`);
+  const [driverId, version, exp, sig] = raw.split(".");
+  if (!driverId || !version || !exp || !sig) return null;
+  const expected = sign(`${driverId}.${version}.${exp}`);
   if (expected.length !== sig.length || !timingSafeEqual(Buffer.from(expected), Buffer.from(sig))) return null;
   if (Number(exp) * 1000 < Date.now()) return null;
 
@@ -101,11 +99,12 @@ export const getDriverSession = cache(async () => {
       firstName: true,
       lastName: true,
       active: true,
+      sessionVersion: true,
       defaultTruckId: true,
       company: { select: { name: true } },
     },
   });
-  return driver?.active ? driver : null;
+  return driver?.active && String(driver.sessionVersion) === version ? driver : null;
 });
 
 export type DriverSession = NonNullable<Awaited<ReturnType<typeof getDriverSession>>>;

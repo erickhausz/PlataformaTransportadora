@@ -7,7 +7,7 @@ import { can, type Permission } from "@/lib/permissions";
 export async function apiUser(permission: Permission) {
   const session = await auth();
   if (!session?.user?.id) return null;
-  const user = await db.user.findUnique({ where: { id: session.user.id }, select: { id: true, companyId: true, role: true } });
-  if (!user || !can(user.role, permission)) return null;
+  const user = await db.user.findUnique({ where: { id: session.user.id }, select: { id: true, companyId: true, role: true, active: true, sessionVersion: true } });
+  if (!user || !user.active || user.sessionVersion !== (session.sessionVersion ?? 0) || !can(user.role, permission)) return null;
   return user;
 }

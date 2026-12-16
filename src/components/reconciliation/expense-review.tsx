@@ -425,6 +425,7 @@ function ReceiptHints({ expense, fuel, gallons }: { expense: ReviewExpense; fuel
   if (fuel && !Number(gallons)) items.push({ tone: "warn", text: t("noGallons") });
   if (fuel && expense.fuelType === "GASOLINE") items.push({ tone: "warn", text: t("gasoline") });
   if (expense.duplicateOf) items.push({ tone: "bad", text: t("duplicate", { match: expense.duplicateOf }) });
+  if (expense.photoPart) items.unshift({ tone: "warn", text: t("photoPart", { n: expense.photoPart.n, total: expense.photoPart.total, amount: expense.amount !== null ? formatUsd(expense.amount) : "—" }) });
   if (items.length === 0) return null;
 
   const TONE = {

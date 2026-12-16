@@ -58,7 +58,8 @@
     "settlements": "Acertos de motoristas",
     "operations": "Operação",
     "fleetAndSetup": "Frota & cadastros",
-    "dispatch": "Quadro de despacho"
+    "dispatch": "Quadro de despacho",
+    "users": "Usuários"
   },
   "header": {
     "theme": "Tema",
@@ -89,7 +90,23 @@
     "noAccount": "Nova transportadora?",
     "signupDisabled": "O cadastro está desativado. Peça acesso ao administrador.",
     "emailTaken": "Este e-mail já está cadastrado.",
-    "passwordHint": "Mínimo de 8 caracteres."
+    "passwordHint": "Pelo menos 12 caracteres — uma frase curta é mais fácil de lembrar.",
+    "locked": "Muitas tentativas. Por segurança, aguarde 15 minutos e tente de novo — ou redefina a senha.",
+    "signupFailed": "Não foi possível criar a conta com esses dados. Se você já tem acesso, entre ou redefina a senha.",
+    "forgotLink": "Esqueci minha senha",
+    "forgotTitle": "Redefinir senha",
+    "forgotSubtitle": "Informe seu e-mail e enviaremos um link para criar uma senha nova.",
+    "forgotSubmit": "Enviar link",
+    "forgotSent": "Se este e-mail tiver uma conta ativa, você receberá um link em alguns minutos. Ele vale por 30 minutos. Confira também o spam.",
+    "backToLogin": "Voltar para o login",
+    "emailNotConfigured": "A recuperação de senha por e-mail ainda não está configurada. Peça ao dono da conta para enviar um link novo em Usuários.",
+    "resetTitle": "Criar senha nova",
+    "newPassword": "Senha nova",
+    "confirmPassword": "Confirme a senha nova",
+    "resetSubmit": "Salvar senha nova",
+    "resetInvalid": "Este link é inválido, venceu ou já foi usado. Peça um novo.",
+    "passwordMismatch": "As senhas não conferem.",
+    "resetDone": "Senha atualizada. Entre com a senha nova."
   },
   "enums": {
     "role": {
@@ -400,7 +417,8 @@
     "statusUpdated": "Status atualizado",
     "statusHint": "Entregue reconhece a receita e confirma os lançamentos previstos; Paga registra a data do recebimento; Cancelada os anula.",
     "entries": "Lançamentos desta carga",
-    "notEditable": "Esta carga já saiu (em trânsito ou depois) e não pode mais ser remanejada; mude pelo status."
+    "notEditable": "Esta carga já saiu (em trânsito ou depois) e não pode mais ser remanejada; mude pelo status.",
+    "notDeletable": "Esta carga já tem fatura, acerto ou lançamentos realizados e não pode ser apagada. Cancele-a em vez de apagar."
   },
   "filters": {
     "period": "Período",
@@ -1158,7 +1176,8 @@
       "reason": "Motivo: {reason}",
       "receiptAutoApproved": "Recibo aprovado automaticamente ✓",
       "odometerReminderTitle": "Informe o odômetro",
-      "odometerReminderBody": "Mais de 7 dias sem leitura — é o que mantém troca de óleo e manutenção em dia. Toque para informar."
+      "odometerReminderBody": "Mais de 7 dias sem leitura — é o que mantém troca de óleo e manutenção em dia. Toque para informar.",
+      "receiptsSent": "{count} notas encontradas na foto — cada uma foi para o escritório separadamente"
     },
     "dvir": {
       "sentWithDefects": "Inspeção enviada — o escritório recebeu alerta de manutenção.",
@@ -1388,7 +1407,8 @@
         "CASH": "(dinheiro)",
         "FLEET": "(cartão de frota)",
         "OTHER": "(outro)"
-      }
+      },
+      "photoPart": "Esta foto tem {total} notas — esta é a nº {n} ({amount}). Confira se está validando a nota certa."
     },
     "odometerField": "Odômetro",
     "odometerRead": "Lido do recibo",
@@ -1683,5 +1703,46 @@
     "showPod": "Broker pode baixar o POD assinado",
     "showPodHint": "Aparece no link depois da entrega.",
     "preview": "Abrir a visão do broker"
+  },
+  "email": {
+    "resetSubject": "Redefina sua senha",
+    "resetTitle": "Redefinir senha",
+    "resetBody": "Olá {name}, recebemos um pedido para redefinir sua senha. Clique abaixo para criar uma nova.",
+    "resetButton": "Criar senha nova",
+    "resetFooter": "O link vale por 30 minutos e funciona uma única vez. Se não foi você, ignore este e-mail — sua senha continua a mesma.",
+    "inviteSubject": "Você foi convidado para {company}",
+    "inviteTitle": "Bem-vindo à {company}",
+    "inviteBody": "Olá {name}, você recebeu acesso ao sistema financeiro da frota da {company}. Clique abaixo para criar sua senha.",
+    "inviteButton": "Criar minha senha",
+    "inviteFooter": "O link vale por {hours} horas e funciona uma única vez."
+  },
+  "users": {
+    "title": "Usuários",
+    "subtitle": "Quem acessa o escritório. Usuários novos criam a própria senha por um link seguro.",
+    "inviteTitle": "Convidar usuário",
+    "inviteHint": "A pessoa recebe um link para criar a própria senha — ninguém digita nem compartilha senha.",
+    "name": "Nome",
+    "email": "E-mail",
+    "role": "Papel",
+    "language": "Idioma",
+    "invite": "Convidar",
+    "rolesHint": "Dono: tudo, inclusive usuários · Administrador: financeiro, frota e configurações · Despacho: cargas e frota, sem financeiro · Somente leitura: vê, não altera.",
+    "emailOff": "O envio de e-mail não está configurado (RESEND_API_KEY / RESEND_FROM). Os links de convite e de senha vão aparecer aqui para você mandar por WhatsApp ou SMS.",
+    "emailSent": "E-mail enviado com o link para criar a senha.",
+    "linkTitle": "Envie este link para o usuário",
+    "linkHint": "Funciona uma única vez e vale por 48 horas. Envie em particular (WhatsApp, SMS).",
+    "copy": "Copiar",
+    "copied": "Link copiado",
+    "listTitle": "Usuários do escritório",
+    "lastLogin": "Último acesso",
+    "never": "Nunca",
+    "active": "Ativo",
+    "you": "você",
+    "sendReset": "Enviar link de senha",
+    "resendInvite": "Reenviar convite",
+    "updated": "Usuário atualizado",
+    "emailInUse": "Este e-mail já está em uso.",
+    "notSelf": "Você não pode mudar o próprio papel nem se desativar.",
+    "lastOwner": "A empresa precisa de pelo menos um dono ativo."
   }
 }
